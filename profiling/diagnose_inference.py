@@ -183,7 +183,131 @@ def main():
             report,
         )
 
+                log("Starting extended profiling diagnostics")
+
+        import gc
+        from workloads.generator import generate_workload
+        from profiling.memory_monitor import MemoryMonitor
+
+        log("Testing synthetic workload generator")
+
+        start = perf_counter()
+
+        workload = generate_workload(
+            tokenizer=engine.tokenizer,
+            prompt_tokens=32,
+            batch_size=1,
+            seed=42,
+        )
+
+        workload_seconds = perf_counter() - start
+
+        log(
+            f"Workload generated in "
+            f"{workload_seconds:.3f} seconds"
+        )
+
+        log("Starting 32-token warm-up")
+
+        start = perf_counter()
+
+        warmup = engine.generate(
+            workload.input_ids,
+            workload.attention_mask,
+            output_tokens=8,
+        )
+
+        warmup_seconds = perf_counter() - start
+
+        log(
+            f"Warm-up completed in "
+            f"{warmup_seconds:.3f} seconds"
+        )
+
+        log("Testing garbage collection")
+
+        start = perf_counter()
+        gc.collect()
+        gc_seconds = perf_counter() - start
+
+        log(
+            f"Garbage collection completed in "
+            f"{gc_seconds:.3f} seconds"
+        )
+
+        log("Starting memory monitor")
+
+        monitor = MemoryMonitor(interval_ms=10)
+        monitor.start()
+
+        log("Memory monitor started")
+        log("Starting monitored inference")
+
+        start = perf_counter()
+
+        try:
+            monitored_result = engine.generate(
+                workload.input_ids,
+                workload.attention_mask,
+                output_tokens=8,
+            )
+
+            monitored_seconds = (
+                perf_counter() - start
+            )
+
+            log(
+                f"Monitored inference completed in "
+                f"{monitored_seconds:.3f} seconds"
+            )
+
+        finally:
+            log("Stopping memory monitor")
+            memory = monitor.stop()
+            log("Memory monitor stopped")
+
+        assert (
+            warmup["generated_token_ids"]
+            == monitored_result["generated_token_ids"]
+        )
+
+        assert (
+            monitored_result["total_output_tokens"]
+            == 8
+        )
+
+        assert (
+            monitored_result["final_cache"]["sequence_length"]
+            == 39
+        )
+
+        assert monitored_result[
+            "cache_size_matches_theory"
+        ]
+
+        assert memory["sample_count"] >= 2
+
+        extended_report = {
+            "status": "completed",
+            "measurement_type": "measured",
+            "workload_generation_seconds": workload_seconds,
+            "warmup_seconds": warmup_seconds,
+            "garbage_collection_seconds": gc_seconds,
+            "monitored_inference_seconds": monitored_seconds,
+            "output_equivalence": True,
+            "warmup": warmup,
+            "monitored_generation": monitored_result,
+            "memory": memory,
+        }
+
+        write_json(
+            "results/diagnostics/extended_report.json",
+            extended_report,
+        )
+
+        log("All extended diagnostic checks passed")
         log("All diagnostic checks passed")
+
 
     finally:
         faulthandler.cancel_dump_traceback_later()
