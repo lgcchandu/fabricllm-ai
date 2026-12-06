@@ -1,12 +1,16 @@
-"""Diagnose inference runtime and cache compatibility."""
+"""Diagnose inference runtime and profiling components."""
 
 import faulthandler
+import gc
+from pathlib import Path
 from time import perf_counter
 
 import torch
 
 from models.llm_engine import LLMEngine
 from memory.kv_cache import inspect_cache
+from profiling.memory_monitor import MemoryMonitor
+from workloads.generator import generate_workload
 from utils.config import load_config
 from utils.reproducibility import (
     collect_environment,
@@ -24,6 +28,11 @@ def main():
         60, repeat=True
     )
 
+    Path("results/diagnostics").mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
     try:
         config = load_config()
 
@@ -37,12 +46,6 @@ def main():
         )
 
         log(f"PyTorch: {torch.__version__}")
-        log(f"CPU: {environment['cpu_model']}")
-        log(
-            f"Available CPUs: "
-            f"{environment['available_cpu_count']}"
-        )
-
         log("Initializing inference engine")
 
         engine = LLMEngine(config)
@@ -69,6 +72,8 @@ def main():
             f"{torch.get_num_interop_threads()}"
         )
 
+        # Basic inference diagnostics
+
         log("Preparing synthetic input")
 
         token_ids = engine.tokenizer.encode(
@@ -76,21 +81,16 @@ def main():
             add_special_tokens=False,
         )
 
-        token_ids = (
-            token_ids * 16
-        )[:16]
+        token_ids = (token_ids * 16)[:16]
 
         input_ids = torch.tensor(
             [token_ids],
             dtype=torch.long,
         )
 
-        attention_mask = torch.ones_like(
-            input_ids
-        )
+        attention_mask = torch.ones_like(input_ids)
 
         log(f"Input shape: {input_ids.shape}")
-
         log("Starting prefill")
 
         start = perf_counter()
@@ -113,18 +113,13 @@ def main():
             prefill.state.past_key_values
         )
 
-        log(
-            f"Cache bytes: "
-            f"{cache['logical_bytes']}"
-        )
+        log(f"Cache bytes: {cache['logical_bytes']}")
 
         log("Starting one decode operation")
 
         start = perf_counter()
 
-        decode = engine.decode(
-            prefill.state
-        )
+        decode = engine.decode(prefill.state)
 
         decode_seconds = perf_counter() - start
 
@@ -149,12 +144,12 @@ def main():
             dim=1,
         ).tolist()
 
-        assert result["generated_token_ids"] == (
-            expected_tokens
+        assert (
+            result["generated_token_ids"]
+            == expected_tokens
         )
 
         assert result["total_output_tokens"] == 2
-
         assert result["cache_size_matches_theory"]
 
         assert (
@@ -183,12 +178,11 @@ def main():
             report,
         )
 
-                log("Starting extended profiling diagnostics")
+        log("Basic diagnostic checks passed")
 
-        import gc
-        from workloads.generator import generate_workload
-        from profiling.memory_monitor import MemoryMonitor
+        # Extended profiling diagnostics
 
+        log("Starting extended profiling diagnostics")
         log("Testing synthetic workload generator")
 
         start = perf_counter()
@@ -277,8 +271,9 @@ def main():
         )
 
         assert (
-            monitored_result["final_cache"]["sequence_length"]
-            == 39
+            monitored_result["final_cache"][
+                "sequence_length"
+            ] == 39
         )
 
         assert monitored_result[
@@ -290,10 +285,14 @@ def main():
         extended_report = {
             "status": "completed",
             "measurement_type": "measured",
-            "workload_generation_seconds": workload_seconds,
+            "workload_generation_seconds": (
+                workload_seconds
+            ),
             "warmup_seconds": warmup_seconds,
             "garbage_collection_seconds": gc_seconds,
-            "monitored_inference_seconds": monitored_seconds,
+            "monitored_inference_seconds": (
+                monitored_seconds
+            ),
             "output_equivalence": True,
             "warmup": warmup,
             "monitored_generation": monitored_result,
@@ -307,7 +306,6 @@ def main():
 
         log("All extended diagnostic checks passed")
         log("All diagnostic checks passed")
-
 
     finally:
         faulthandler.cancel_dump_traceback_later()
