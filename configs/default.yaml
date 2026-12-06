@@ -1,0 +1,150 @@
+project:
+  name: FabricLLM AI
+  version: "0.1.0"
+  seed: 42
+
+runtime:
+  device: cpu
+  dtype: float32
+  cpu_threads: 2
+  interop_threads: 1
+  deterministic: true
+
+model:
+  name: Qwen/Qwen2.5-Coder-0.5B-Instruct
+  revision: ea3f2471cf1b1f0db85067f1ef93848e38e88c25
+  trust_remote_code: false
+  max_input_tokens: 1024
+
+generation:
+  max_new_tokens: 32
+  do_sample: false
+  stop_on_eos: false
+  use_cache: true
+
+profiling:
+  enabled: true
+  operator_profiling: false
+  prompt_lengths: [32, 64, 128, 256, 512]
+  output_lengths: [8, 16, 32]
+  warmup_runs: 1
+  repetitions: 3
+  memory_sampling_interval_ms: 10
+
+kv_cache:
+  enabled: true
+  sequence_lengths: [32, 64, 128, 256, 512]
+  batch_sizes: [1, 2]
+  repetitions: 3
+  compression_enabled: false
+  compression_method: none
+
+native_benchmark:
+  enabled: true
+  working_set_kib:
+    - 32
+    - 256
+    - 1024
+    - 8192
+    - 32768
+    - 131072
+  access_patterns:
+    - sequential
+    - pointer_chase
+    - memory_copy
+  repetitions: 5
+  warmup_runs: 1
+
+distributed_inference:
+  enabled: false
+  execution_modes:
+    - monolithic
+    - local_ipc
+    - tcp_loopback
+  prompt_lengths: [64, 128, 256]
+  output_lengths: [8, 16]
+  repetitions: 3
+  timeout_seconds: 180
+  verify_output_equivalence: true
+  exclude_model_loading: true
+
+transport:
+  host: "127.0.0.1"
+  port: 0
+  timeout_seconds: 60
+  max_payload_bytes: 268435456
+
+interconnect:
+  enabled: false
+  measurement_type: analytical
+  parameter_source: synthetic_assumptions
+  bandwidth_gbps_bytes: [4, 8, 16, 32, 64]
+  fixed_latency_us: [1, 5, 10, 50]
+  payload_mib: [1, 4, 16, 64, 128]
+
+memory_hierarchy:
+  enabled: false
+  measurement_type: simulated
+  parameter_source: synthetic_assumptions
+
+  tiers:
+    sram_like:
+      capacity_mib: 16
+      latency_ns: 10
+      bandwidth_gbps_bytes: 256
+
+    dram_like:
+      capacity_mib: 512
+      latency_ns: 100
+      bandwidth_gbps_bytes: 64
+
+    host_memory_like:
+      capacity_mib: 4096
+      latency_ns: 500
+      bandwidth_gbps_bytes: 16
+
+  placement_policies:
+    - fifo
+    - lru
+    - capacity_aware
+
+accelerator_offload:
+  enabled: false
+  measurement_type: simulated
+  parameter_source: synthetic_assumptions
+  host_setup_us: 20
+  accelerator_setup_us: 10
+  accelerator_processing_us: 5
+  queue_capacity: 32
+
+networking:
+  enabled: false
+  measurement_type: simulated
+  transport_model: rdma_class_abstract
+  collective_operations:
+    - all_reduce
+    - all_to_all
+  node_counts: [2, 4, 8, 16]
+
+security:
+  enabled: false
+  deny_by_default: true
+  enforce_tenant_ownership: true
+  audit_access_decisions: true
+  hardware_isolation: false
+  hardware_attestation: false
+
+evaluation:
+  report_failed_runs: true
+  separate_measured_and_simulated: true
+  require_correctness_validation: true
+  minimum_tail_latency_samples: 100
+
+logging:
+  level: INFO
+  results_dir: results
+  measured_dir: results/measured
+  simulated_dir: results/simulated
+  analytical_dir: results/analytical
+  environment_dir: results/environment
+  summaries_dir: results/summaries
