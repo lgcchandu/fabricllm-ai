@@ -1,0 +1,193 @@
+"""Diagnose inference runtime and cache compatibility."""
+
+import faulthandler
+from time import perf_counter
+
+import torch
+
+from models.llm_engine import LLMEngine
+from memory.kv_cache import inspect_cache
+from utils.config import load_config
+from utils.reproducibility import (
+    collect_environment,
+    write_json,
+)
+
+
+def log(message):
+    print(message, flush=True)
+
+
+def main():
+    faulthandler.enable()
+    faulthandler.dump_traceback_later(
+        60, repeat=True
+    )
+
+    try:
+        config = load_config()
+
+        log("Collecting environment information")
+
+        environment = collect_environment()
+
+        write_json(
+            "results/diagnostics/environment.json",
+            environment,
+        )
+
+        log(f"PyTorch: {torch.__version__}")
+        log(f"CPU: {environment['cpu_model']}")
+        log(
+            f"Available CPUs: "
+            f"{environment['available_cpu_count']}"
+        )
+
+        log("Initializing inference engine")
+
+        engine = LLMEngine(config)
+
+        start = perf_counter()
+
+        log("Loading model and tokenizer")
+        engine.load()
+
+        load_seconds = perf_counter() - start
+
+        log(
+            f"Model loaded in "
+            f"{load_seconds:.3f} seconds"
+        )
+
+        log(
+            f"PyTorch threads: "
+            f"{torch.get_num_threads()}"
+        )
+
+        log(
+            f"Interop threads: "
+            f"{torch.get_num_interop_threads()}"
+        )
+
+        log("Preparing synthetic input")
+
+        token_ids = engine.tokenizer.encode(
+            "The quick brown fox jumps over the lazy dog.",
+            add_special_tokens=False,
+        )
+
+        token_ids = (
+            token_ids * 16
+        )[:16]
+
+        input_ids = torch.tensor(
+            [token_ids],
+            dtype=torch.long,
+        )
+
+        attention_mask = torch.ones_like(
+            input_ids
+        )
+
+        log(f"Input shape: {input_ids.shape}")
+
+        log("Starting prefill")
+
+        start = perf_counter()
+
+        prefill = engine.prefill(
+            input_ids,
+            attention_mask,
+        )
+
+        prefill_seconds = perf_counter() - start
+
+        log(
+            f"Prefill completed in "
+            f"{prefill_seconds:.3f} seconds"
+        )
+
+        log("Inspecting prefill KV cache")
+
+        cache = inspect_cache(
+            prefill.state.past_key_values
+        )
+
+        log(
+            f"Cache bytes: "
+            f"{cache['logical_bytes']}"
+        )
+
+        log("Starting one decode operation")
+
+        start = perf_counter()
+
+        decode = engine.decode(
+            prefill.state
+        )
+
+        decode_seconds = perf_counter() - start
+
+        log(
+            f"Decode completed in "
+            f"{decode_seconds:.3f} seconds"
+        )
+
+        log("Starting integrated generation")
+
+        result = engine.generate(
+            input_ids,
+            attention_mask,
+            output_tokens=2,
+        )
+
+        expected_tokens = torch.cat(
+            [
+                prefill.state.next_token,
+                decode.state.next_token,
+            ],
+            dim=1,
+        ).tolist()
+
+        assert result["generated_token_ids"] == (
+            expected_tokens
+        )
+
+        assert result["total_output_tokens"] == 2
+
+        assert result["cache_size_matches_theory"]
+
+        assert (
+            result["final_cache"]["sequence_length"]
+            == 17
+        )
+
+        report = {
+            "status": "completed",
+            "measurement_type": "measured",
+            "model_load_seconds": load_seconds,
+            "prefill_seconds": prefill_seconds,
+            "decode_seconds": decode_seconds,
+            "initial_cache_bytes": cache[
+                "logical_bytes"
+            ],
+            "output_equivalence": True,
+            "generation": result,
+            "model_information": (
+                engine.model_information()
+            ),
+        }
+
+        write_json(
+            "results/diagnostics/report.json",
+            report,
+        )
+
+        log("All diagnostic checks passed")
+
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+
+
+if __name__ == "__main__":
+    main()
