@@ -32,14 +32,18 @@ def generate_workload(
     if type(seed) is not int or seed < 0:
         raise ValueError("seed must be a nonnegative integer.")
 
+    # Retrieve tokenizer metadata only once.
+    vocab_size = len(tokenizer)
+    vocabulary = tokenizer.get_vocab()
     special_ids = set(tokenizer.all_special_ids)
 
+    # Avoid repeated tokenizer length queries.
     valid_ids = sorted(
         {
             token_id
-            for token_id in tokenizer.get_vocab().values()
+            for token_id in vocabulary.values()
             if token_id not in special_ids
-            and 0 <= token_id < len(tokenizer)
+            and 0 <= token_id < vocab_size
         }
     )
 
@@ -62,7 +66,6 @@ def generate_workload(
     )
 
     input_ids = token_pool[indices]
-
     attention_mask = torch.ones_like(input_ids)
 
     return Workload(
