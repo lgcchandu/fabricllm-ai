@@ -1,0 +1,392 @@
+name: Research - Interconnect Performance
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment_mode:
+        description: Interconnect experiment size
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  interconnect-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      EXPERIMENT_MODE: ${{ inputs.experiment_mode }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+          python -m pip check
+
+      - name: Capture environment
+        run: |
+          mkdir -p results/environment
+
+          python --version \
+            > results/environment/python_version.txt
+
+          python -m pip freeze \
+            > results/environment/dependencies.txt
+
+          lscpu \
+            > results/environment/cpu.txt
+
+          free -h \
+            > results/environment/memory.txt
+
+          git rev-parse HEAD \
+            > results/environment/git_commit.txt
+
+          uname -a \
+            > results/environment/platform.txt
+
+      - name: Run interconnect regression tests
+        run: |
+          python -m pytest \
+            tests/test_interconnect.py \
+            -v \
+            --junitxml=results/pytest-report.xml
+
+      - name: Execute interconnect experiments
+        timeout-minutes: 15
+        run: |
+          args=()
+
+          if [ "$EXPERIMENT_MODE" = "pilot" ]; then
+            args+=(--pilot)
+          fi
+
+          python -m interconnect.benchmark_fabric \
+            --output-dir results/simulated/interconnect \
+            "${args[@]}"
+
+      - name: Validate experimental artifacts
+        run: |
+          python - <<'PY'
+          import json
+          import math
+          import os
+          from pathlib import Path
+
+          from interconnect.benchmark_fabric import (
+              build_analytical_matrix,
+              build_cxl_matrix,
+              build_schedule_matrix,
+              validate_matched_traces,
+          )
+
+          from interconnect.fabric_scheduler import (
+              validate_schedule,
+          )
+
+          from evaluation.fabric_metrics import (
+              evaluate_schedule,
+              summarize_fabric,
+          )
+
+          root = Path(
+              "results/simulated/interconnect"
+          )
+
+          def read(name):
+              return json.loads(
+                  (root / name).read_text()
+              )
+
+          pilot = (
+              os.environ["EXPERIMENT_MODE"]
+              == "pilot"
+          )
+
+          configuration = read(
+              "configuration.json"
+          )
+
+          analytical = read(
+              "analytical_records.json"
+          )
+
+          cxl = read(
+              "cxl_records.json"
+          )
+
+          schedules = read(
+              "schedule_records.json"
+          )
+
+          summary = read("summary.json")
+
+          expected_analytical = 16 if pilot else 324
+          expected_cxl = 2 if pilot else 90
+          expected_schedules = 12 if pilot else 360
+          expected_requests = 600 if pilot else 72000
+          expected_groups = 2 if pilot else 60
+          expected_total = 30 if pilot else 774
+
+          assert configuration["pilot"] == pilot
+
+          assert len(analytical) == expected_analytical
+          assert len(cxl) == expected_cxl
+          assert len(schedules) == expected_schedules
+
+          analytical_keys = {
+              (
+                  r["generation"],
+                  r["lanes"],
+                  r["original_payload_mib"],
+                  r["precision"],
+                  r["payload_efficiency"],
+              )
+              for r in analytical
+          }
+
+          assert analytical_keys == set(
+              build_analytical_matrix(pilot)
+          )
+
+          cxl_keys = {
+              (
+                  r["lanes"],
+                  r["payload_bytes"],
+                  r["device_bandwidth_gib_s"],
+                  r["protocol_efficiency"],
+              )
+              for r in cxl
+          }
+
+          assert cxl_keys == set(
+              build_cxl_matrix(pilot)
+          )
+
+          schedule_keys = {
+              (
+                  r["policy"],
+                  r["worker_count"],
+                  r["offered_load"],
+                  r["precision"],
+                  r["seed"],
+              )
+              for r in schedules
+          }
+
+          assert schedule_keys == set(
+              build_schedule_matrix(pilot)
+          )
+
+          for record in analytical:
+              estimate = record["estimate"]
+
+              assert record["measurement_type"] == "modeled"
+
+              assert estimate["total_latency_ns"] > 0
+
+              expected_payload = (
+                  record["original_payload_mib"]
+                  * 1024 ** 2
+              )
+
+              if record["precision"] == "float16":
+                  expected_payload //= 2
+
+              assert (
+                  record["payload_bytes"]
+                  == expected_payload
+              )
+
+              expected_serialization = (
+                  expected_payload
+                  / estimate["effective_bandwidth_bytes_s"]
+                  * 1e9
+              )
+
+              assert math.isclose(
+                  estimate["serialization_ns"],
+                  expected_serialization,
+                  rel_tol=1e-9,
+              )
+
+              assert math.isclose(
+                  estimate["total_latency_ns"],
+                  estimate["serialization_ns"]
+                  + estimate["fixed_latency_ns"],
+                  rel_tol=1e-9,
+              )
+
+          for record in cxl:
+              comparison = record["comparison"]
+
+              assert record["measurement_type"] == "modeled"
+
+              assert comparison["local_latency_ns"] > 0
+              assert comparison["cxl_latency_ns"] > 0
+
+              assert math.isclose(
+                  comparison["latency_ratio"],
+                  comparison["cxl_latency_ns"]
+                  / comparison["local_latency_ns"],
+                  rel_tol=1e-9,
+              )
+
+          for record in schedules:
+              assert record["status"] == "completed"
+
+              assert (
+                  record["measurement_type"]
+                  == "simulated"
+              )
+
+              assert validate_schedule(
+                  record["schedule"]
+              )
+
+              recalculated = evaluate_schedule(
+                  record["schedule"]
+              )
+
+              assert recalculated == record["metrics"]
+
+              assert (
+                  record["metrics"]["request_count"]
+                  == configuration["requests_per_simulation"]
+              )
+
+          assert validate_matched_traces(
+              schedules
+          ) == expected_groups
+
+          recalculated_summary = summarize_fabric(
+              schedules
+          )
+
+          for key, value in recalculated_summary.items():
+              assert summary[key] == value, key
+
+          assert summary["completed_runs"] == expected_schedules
+          assert summary["failed_runs"] == 0
+          assert summary["total_requests"] == expected_requests
+          assert summary["matched_trace_groups"] == expected_groups
+
+          assert (
+              summary["combined_experimental_runs"]
+              == expected_total
+          )
+
+          print("E05 validation passed.")
+          print(f"PCIe configurations: {len(analytical)}")
+          print(f"CXL configurations: {len(cxl)}")
+          print(f"Scheduling runs: {len(schedules)}")
+          print(f"Transfer requests: {expected_requests}")
+          print(f"Matched trace groups: {expected_groups}")
+          print(f"Combined experiments: {expected_total}")
+          PY
+
+      - name: Publish experiment summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(
+              "results/simulated/interconnect/summary.json"
+          )
+
+          with open(
+              os.environ["GITHUB_STEP_SUMMARY"],
+              "a",
+          ) as output:
+              output.write(
+                  "# E05 Interconnect Research\n\n"
+              )
+
+              if not path.exists():
+                  output.write(
+                      "Experiment summary unavailable.\n"
+                  )
+              else:
+                  data = json.loads(
+                      path.read_text()
+                  )
+
+                  output.write(
+                      "| Metric | Result |\n"
+                      "|---|---:|\n"
+                  )
+
+                  for label, key in [
+                      (
+                          "PCIe configurations",
+                          "analytical_configurations",
+                      ),
+                      (
+                          "CXL configurations",
+                          "cxl_configurations",
+                      ),
+                      (
+                          "Completed scheduling runs",
+                          "completed_runs",
+                      ),
+                      (
+                          "Failed scheduling runs",
+                          "failed_runs",
+                      ),
+                      (
+                          "Transfer requests",
+                          "total_requests",
+                      ),
+                      (
+                          "Matched trace groups",
+                          "matched_trace_groups",
+                      ),
+                      (
+                          "Combined experiments",
+                          "combined_experimental_runs",
+                      ),
+                  ]:
+                      value = data.get(key, "Unavailable")
+
+                      output.write(
+                          f"| {label} | {value} |\n"
+                      )
+
+                  output.write(
+                      "\nAll interconnect results are "
+                      "analytical estimates or simulations, "
+                      "not physical hardware measurements.\n"
+                  )
+          PY
+
+      - name: Upload research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-interconnect-${{ inputs.experiment_mode }}
+          path: results/
+          retention-days: 30
+          if-no-files-found: error
