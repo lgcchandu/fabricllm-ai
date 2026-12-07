@@ -17,6 +17,11 @@ and resource contention in AI infrastructure.
 **License:** MIT
 
 ---
+## Research Documentation
+
+- [Experimental Research Results](research/EXPERIMENTAL_RESULTS.md)
+  — Methodology, quantitative findings, experimental coverage,
+  reproducibility and research limitations.
 
 ## Research Overview
 
