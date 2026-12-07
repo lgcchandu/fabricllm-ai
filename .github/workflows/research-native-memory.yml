@@ -1,0 +1,288 @@
+name: Research - Native Memory
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment_mode:
+        description: Experiment size
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  native-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      PYTHONUNBUFFERED: "1"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Create result directories
+        run: |
+          mkdir -p results/environment
+          mkdir -p results/measured/native
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest
+
+      - name: Record execution environment
+        run: |
+          git rev-parse HEAD \
+            > results/environment/git_commit.txt
+
+          python --version \
+            > results/environment/python_version.txt
+
+          python -m pip freeze \
+            > results/environment/dependencies.txt
+
+          g++ --version \
+            > results/environment/compiler.txt
+
+          cmake --version \
+            > results/environment/cmake.txt
+
+          lscpu \
+            > results/environment/cpu.txt
+
+          lscpu -C \
+            > results/environment/cache.txt || true
+
+          free -h \
+            > results/environment/memory.txt
+
+          nproc \
+            > results/environment/logical_cpus.txt
+
+          cat /proc/self/status \
+            > results/environment/process_status.txt
+
+          cat /sys/fs/cgroup/cpu.max \
+            > results/environment/cpu_quota.txt || true
+
+      - name: Configure native build
+        run: |
+          cmake \
+            -S native \
+            -B build/native \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_COMPILER=g++ \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Compile native benchmark
+        run: |
+          cmake --build build/native \
+            --config Release \
+            --parallel 2
+
+          cp build/native/compile_commands.json \
+            results/environment/
+
+      - name: Run native correctness tests
+        run: |
+          ctest \
+            --test-dir build/native \
+            --output-on-failure \
+            | tee results/native-test-report.txt
+
+      - name: Run Python regression tests
+        run: |
+          python -m pytest \
+            tests/test_native_metrics.py \
+            -q \
+            --junitxml=results/pytest-report.xml
+
+      - name: Run native memory experiments
+        timeout-minutes: 45
+        env:
+          EXPERIMENT_MODE: ${{ inputs.experiment_mode }}
+        run: |
+          if [ "$EXPERIMENT_MODE" = "pilot" ]; then
+            python -m profiling.benchmark_native \
+              --executable build/native/memory_benchmark \
+              --output-dir results/measured/native \
+              --pilot
+          else
+            python -m profiling.benchmark_native \
+              --executable build/native/memory_benchmark \
+              --output-dir results/measured/native
+          fi
+
+      - name: Validate experimental results
+        env:
+          EXPERIMENT_MODE: ${{ inputs.experiment_mode }}
+        run: |
+          python - <<'PY'
+          import csv
+          import json
+          import os
+          from pathlib import Path
+
+          from evaluation.native_metrics import (
+              validate_measurement,
+              summarize_native,
+          )
+
+          from profiling.benchmark_native import (
+              build_matrix,
+          )
+
+          root = Path("results/measured/native")
+
+          records = json.loads(
+              (root / "records.json").read_text()
+          )
+
+          warmups = json.loads(
+              (root / "warmups.json").read_text()
+          )
+
+          summary = json.loads(
+              (root / "summary.json").read_text()
+          )
+
+          pilot = (
+              os.environ["EXPERIMENT_MODE"] == "pilot"
+          )
+
+          configurations, repetitions = build_matrix(
+              pilot
+          )
+
+          expected = {
+              (operation, size, threads, repetition)
+              for operation, size, threads
+              in configurations
+              for repetition in range(repetitions)
+          }
+
+          actual = {
+              (
+                  record["operation"],
+                  record["working_set_bytes"],
+                  record["threads"],
+                  record["repetition"],
+              )
+              for record in records
+          }
+
+          assert actual == expected
+          assert len(records) == len(expected)
+
+          assert len(warmups) == len(configurations)
+
+          actual_warmups = {
+              (
+                  record["operation"],
+                  record["working_set_bytes"],
+                  record["threads"],
+              )
+              for record in warmups
+          }
+
+          assert actual_warmups == set(configurations)
+
+          for record in records + warmups:
+              assert record["status"] == "completed"
+              assert validate_measurement(record)
+
+          assert summary["failed_runs"] == 0
+
+          assert (
+              summary["completed_runs"]
+              == len(expected)
+          )
+
+          assert (
+              summary["configuration_count"]
+              == len(configurations)
+          )
+
+          recalculated = summarize_native(records)
+
+          for key in (
+              "configurations",
+              "thread_scaling",
+              "completed_runs",
+          ):
+              assert summary[key] == recalculated[key]
+
+          with open(root / "records.csv") as source:
+              csv_records = list(
+                  csv.DictReader(source)
+              )
+
+          assert len(csv_records) == len(records)
+
+          print(
+              f"Validated {len(expected)} measurements "
+              f"across {len(configurations)} configurations."
+          )
+          PY
+
+      - name: Publish research summary
+        if: always()
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path(
+              "results/measured/native/summary.json"
+          )
+
+          with open(
+              os.environ["GITHUB_STEP_SUMMARY"],
+              "a",
+              encoding="utf-8",
+          ) as report:
+
+              report.write(
+                  "# FabricLLM AI - Native Memory\n\n"
+              )
+
+              if not path.exists():
+                  report.write(
+                      "Experiment incomplete. "
+                      "Inspect workflow logs.\n"
+                  )
+              else:
+                  data = json.loads(path.read_text())
+
+                  for key in (
+                      "planned_runs",
+                      "completed_runs",
+                      "failed_runs",
+                      "configuration_count",
+                  ):
+                      report.write(
+                          f"- {key}: {data[key]}\n"
+                      )
+          PY
+
+      - name: Upload research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-native-memory-${{ inputs.experiment_mode }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 30
