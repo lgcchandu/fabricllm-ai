@@ -1,421 +1,420 @@
 # FabricLLM AI
 
-### Distributed LLM Inference, Memory Systems, Interconnect Architecture, and Secure AI Infrastructure
+### LLM Inference, Memory Architecture and AI Systems Research
 
-![Status](https://img.shields.io/badge/Status-Under_Development-orange)
-![Python](https://img.shields.io/badge/Python-3.11-blue)
-![C++](https://img.shields.io/badge/C++-17-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Research](https://img.shields.io/badge/Research-Independent-purple)
+FabricLLM AI is an independent research framework investigating
+the performance, memory efficiency and scalability of large
+language model inference systems.
 
-## 1. Overview
+The project combines measured CPU-based inference benchmarks,
+native C++ memory characterization, heterogeneous memory
+simulation, analytical interconnect models and discrete-event
+fabric scheduling to study the cost of KV-cache data movement
+and resource contention in AI infrastructure.
 
-FabricLLM AI is an independent research project investigating
-performance, scalability, memory efficiency, communication
-overheads, and security in distributed large language model
-(LLM) inference systems.
+**Researcher:** Lohit Chandu Golli  
+**Research status:** Active independent research  
+**License:** MIT
 
-The project explores the intersection of:
+---
 
-- Distributed AI inference
-- Computer architecture and memory subsystems
-- Disaggregated prefill and decode execution
-- KV-cache characterization and migration
-- High-performance interconnects
-- Heterogeneous memory architectures
-- IPU/DPU-assisted computation models
-- Collective communication
-- Agentic AI platform security
-- Hardware/software co-design
+## Research Overview
 
-The framework is designed to combine measured software
-experiments with explicitly parameterized architectural
-simulations.
+Modern LLM inference systems face increasing challenges related
+to memory capacity, memory bandwidth, KV-cache management,
+interconnect contention and efficient resource utilization.
 
-## 2. Research Motivation
+FabricLLM AI investigates these challenges through reproducible
+experiments spanning:
 
-Modern LLM serving systems face several challenges:
+- Transformer inference and runtime profiling
+- Reduced-precision KV-cache migration
+- Native C++ memory performance characterization
+- Heterogeneous memory hierarchy simulation
+- PCIe and CXL interconnect modeling
+- Discrete-event fabric scheduling
+- Resource contention and worker fairness
 
-- Increasing memory requirements during inference.
-- Growing KV-cache storage and transfer overhead.
-- Memory bandwidth limitations.
-- Communication bottlenecks between distributed workers.
-- Resource contention under concurrent workloads.
-- Host CPU orchestration overhead.
-- Security risks in shared multi-tenant inference systems.
+Future research will extend the framework toward disaggregated
+prefill/decode execution, distributed communication, hardware
+offload modeling and secure multi-tenant inference.
 
-FabricLLM AI investigates these challenges through controlled
-experiments, performance profiling, native systems
-benchmarks, and discrete-event simulations.
+## Research Questions
 
-## 3. Research Objectives
+1. How does prompt length affect inference latency and
+   KV-cache memory consumption?
 
-1. Characterize prefill and decode performance across
-   different sequence lengths and workload configurations.
+2. How does reduced-precision KV-cache storage influence
+   serialization overhead and migration latency?
 
-2. Quantify KV-cache memory consumption, growth, access
-   patterns, and migration overhead.
+3. How do working-set size, access patterns and thread
+   parallelism influence memory performance?
 
-3. Develop a proof-of-concept disaggregated inference
-   architecture with separate prefill and decode workers.
+4. How do heterogeneous memory placement and eviction
+   policies affect modeled inference memory costs?
 
-4. Investigate heterogeneous memory placement and cache
-   migration strategies.
+5. How do interconnect bandwidth, payload size and scheduling
+   policies influence transfer latency and fabric contention?
 
-5. Model bandwidth, latency, and queueing trade-offs
-   associated with PCIe, CXL, and network fabric links.
+6. What trade-offs exist between average latency, tail latency,
+   throughput and worker fairness?
 
-6. Evaluate hypothetical IPU/DPU-assisted data movement
-   and host-processing offload strategies.
-
-7. Investigate collective communication and congestion
-   behavior under distributed AI workloads.
-
-8. Develop and evaluate tenant-aware KV-cache isolation
-   and defensive security mechanisms.
-
-9. Establish reproducible experimental methodologies
-   for AI systems research.
-
-## 4. Research Questions
-
-| ID | Research Question |
-|---|---|
-| RQ1 | How do prefill and decode phases differ in computational and memory requirements? |
-| RQ2 | How does sequence length influence KV-cache size and inference latency? |
-| RQ3 | Under what conditions does disaggregated inference improve or degrade serving performance? |
-| RQ4 | How do interconnect bandwidth and latency affect KV-cache migration? |
-| RQ5 | How does heterogeneous memory placement influence cache access and migration costs? |
-| RQ6 | Under which modeled conditions can IPU/DPU offloading reduce host overhead? |
-| RQ7 | How does network congestion affect collective communication latency? |
-| RQ8 | Can tenant-aware cache isolation prevent unauthorized cache access in the prototype? |
-
-## 5. Research Hypotheses
-
-The following hypotheses will be evaluated experimentally.
-
-- H1: KV-cache storage increases approximately linearly
-  with sequence length for a fixed model configuration.
-
-- H2: Prefill and decode exhibit different computational
-  and memory-access characteristics.
-
-- H3: KV-cache transfer overhead can offset the benefits
-  of disaggregated inference under constrained bandwidth.
-
-- H4: Memory placement policies influence cache access
-  latency and migration frequency.
-
-- H5: Modeled accelerator offloading can reduce host
-  processing overhead under specific workload assumptions.
-
-- H6: Congestion-aware scheduling can improve tail
-  latency under selected simulated traffic conditions.
-
-- H7: Tenant-scoped authorization can prevent unauthorized
-  cache access in controlled software-level tests.
-
-These hypotheses are not established research findings.
-Negative and inconclusive results will also be reported.
-
-## 6. Proposed System Architecture
+## Research Architecture
 
 ```mermaid
 flowchart TD
-    A[LLM Workload Generator] --> B[Request Scheduler]
-    B --> C[Prefill Worker]
-    C --> D[KV Cache Manager]
-    D --> E[Transfer and Interconnect Layer]
-    E --> F[Decode Worker]
-    F --> G[Generated Output]
-
-    D --> H[Memory Hierarchy Model]
-    H --> H1[SRAM Model]
-    H --> H2[DRAM Model]
-    H --> H3[Host Memory Model]
-
-    E --> I[PCIe and CXL Models]
-    E --> J[RDMA-Class Transport Model]
-    E --> K[IPU and DPU Offload Model]
-
-    L[Tenant Isolation and Access Control] --> D
-    L --> E
-
-    C --> M[Performance Profiler]
-    D --> M
-    E --> M
-    F --> M
-
-    M --> N[Experimental Results]
-    N --> O[Statistical Analysis]
+    A[Synthetic LLM Workloads] --> B[Transformer Inference]
+    B --> C[Runtime Profiling]
+    B --> D[KV-Cache Management]
+    D --> E[Reduced-Precision Migration]
+    D --> F[Heterogeneous Memory Simulator]
+    G[Native C++ Memory Benchmarks] --> H[Memory Characterization]
+    F --> I[PCIe and CXL Models]
+    E --> I
+    I --> J[Discrete-Event Fabric Scheduler]
+    J --> K[Latency Throughput and Fairness Analysis]
+    C --> L[Research Evaluation]
+    H --> L
+    K --> L
 ```
 
-This diagram represents the proposed architecture.
-Individual components will be implemented and validated
-incrementally.
+## Experimental Evidence
 
-## 7. Planned Research Modules
+The following totals include completed full experiments only.
+Pilot experiments and warmup runs are excluded.
 
-| Module | Description | Status |
-|---|---|---|
-| LLM Inference | CPU-based model execution | Planned |
-| Workload Profiling | Prefill and decode characterization | Planned |
-| KV-Cache Analysis | Memory size and transfer measurements | Planned |
-| Native Benchmarks | C++ memory bandwidth and latency | Planned |
-| Distributed Inference | Separate prefill and decode workers | Planned |
-| Memory Architecture | Heterogeneous memory simulation | Planned |
-| Interconnect Modeling | PCIe and CXL parameterized models | Planned |
-| Transport Simulation | RDMA-class communication models | Planned |
-| Collective Communication | All-Reduce and All-to-All evaluation | Planned |
-| Accelerator Offloading | IPU/DPU architectural simulation | Planned |
-| Platform Security | Tenant-aware cache isolation | Planned |
-| Research Evaluation | Statistics and reproducibility | Planned |
+| Experiment | Research Area | Evidence Type | Runs |
+|---|---|---|---:|
+| E01 | LLM inference profiling | Measured | 45 |
+| E02 | KV-cache migration | Measured | 90 |
+| E03 | Native memory benchmarking | Measured | 400 |
+| E04 | Heterogeneous memory hierarchy | Simulated | 360 |
+| E05-A | PCIe characterization | Analytical | 324 |
+| E05-B | Fabric scheduling | Simulated | 360 |
+| E05-C | CXL memory sensitivity | Analytical | 90 |
+| **Total** | | | **1,669** |
 
-## 8. Planned Technology Stack
+### Evidence Classification
 
-### Programming and Systems
+| Category | Completed Runs |
+|---|---:|
+| Measured software benchmarks | 535 |
+| Discrete-event simulations | 720 |
+| Analytical model configurations | 414 |
+| **Total** | **1,669** |
 
-- Python 3.11
-- C++17
-- Linux
-- Python multiprocessing
-- TCP/IP sockets
-- Shared memory
+The simulation experiments evaluated:
 
-### AI and Machine Learning
+- 720,000 synthetic memory access requests
+- 72,000 synthetic fabric transfer requests
 
-- PyTorch
-- Hugging Face Transformers
+These are modeled workload events, not physical hardware
+transactions.
+
+## Key Research Findings
+
+| Finding | Result | Evidence Type |
+|---|---:|---|
+| Serialized KV-cache payload reduction | Up to 49.99% | Measured |
+| Local KV-cache round-trip latency reduction | Up to 37.47% | Measured |
+| Native memory bandwidth scaling | Up to 2.36x | Measured |
+| Heterogeneous memory service cost reduction | Up to 70.37% | Simulated |
+| Fabric mean response latency reduction | Up to 94.92% | Simulated |
+| Fabric queueing delay reduction | 96.64% in selected configuration | Simulated |
+
+Reported improvements are configuration-specific results,
+not universal performance guarantees.
+
+## E01 - LLM Inference Profiling
+
+Implemented an explicit transformer inference pipeline using
+Python, PyTorch and Hugging Face Transformers.
+
+### Model
+
 - Qwen2.5-Coder-0.5B-Instruct
-- PyTorch Profiler
-- PyTorch Distributed
+- 494,032,768 parameters
+- 24 transformer layers
+- 14 attention heads
+- 2 key-value attention heads
+- CPU-based FP32 execution
 
-### Architecture and Simulation
+### Evaluation
 
-- SimPy
-- Custom discrete-event simulators
-- Trace-driven memory models
-- Parameterized interconnect models
-- Native C++ memory benchmarks
+- Prompt lengths from 32 to 512 tokens
+- Output lengths of 8, 16 and 32 tokens
+- 15 experimental configurations
+- 45 measured runs
 
-### Research and Evaluation
+Metrics include:
 
-- NumPy
-- Pandas
-- SciPy
-- Matplotlib
-- psutil
+- Prefill latency
+- Time to first token
+- Time per output token
+- Generation throughput
+- Process memory consumption
+- KV-cache storage requirements
 
-### Software Engineering
+## E02 - KV-Cache Migration
 
-- Pytest
-- Docker
-- GitHub Actions
-- Git
-- YAML-based configuration
+Implemented local in-memory KV-cache serialization,
+reduced-precision conversion, integrity verification,
+deserialization and cache restoration.
 
-### Future Extensions
+The evaluation compares FP32 and FP16 storage across
+multiple prompt lengths and batch sizes.
 
-Subject to infrastructure availability:
+### Results
 
-- vLLM
-- SGLang
-- ns-3
-- gem5
-- MPI
-- Soft-RoCE
-- DPDK
-- Hardware-backed confidential computing
+- 90 measured runs
+- 30 experimental configurations
+- Up to 49.99% smaller serialized payloads
+- Up to 37.47% lower median local round-trip latency
+- Exact generated-output agreement in all 45 FP16 trials
 
-## 9. Experimental Design
+FP16 cache data was restored to FP32 before continuation
+decoding.
 
-| ID | Experiment | Primary Metrics |
-|---|---|---|
-| E01 | Prefill and decode profiling | Latency, throughput, memory |
-| E02 | KV-cache characterization | Cache bytes, bytes per token |
-| E03 | Native memory benchmark | Bandwidth, access latency |
-| E04 | Disaggregated inference | TTFT, TPOT, end-to-end latency |
-| E05 | KV-cache migration | Transfer time, serialization overhead |
-| E06 | Interconnect simulation | Queueing, bandwidth, transfer latency |
-| E07 | Memory hierarchy simulation | Hit rate, eviction, migration cost |
-| E08 | IPU/DPU offload simulation | Modeled host overhead and latency |
-| E09 | Collective communication | Completion time, tail latency |
-| E10 | Congestion control | Queue depth, throughput, p99 latency |
-| E11 | Tenant isolation | Unauthorized access rejection |
-| E12 | Integrated evaluation | Performance and resource trade-offs |
+These results characterize local software serialization
+and restoration overhead, not physical network transfer
+performance or general model-quality preservation.
 
-## 10. Evaluation Metrics
+## E03 - Native Memory Characterization
 
-### Inference Performance
+Developed a C++17 memory benchmarking framework using
+CMake and multithreaded execution.
 
-- Time to First Token (TTFT)
-- Time per Output Token (TPOT)
-- End-to-end request latency
-- Tokens per second
-- Request throughput
-- Median and tail latency
+### Workloads
 
-### Memory Performance
+- Sequential memory reads
+- Sequential memory writes
+- Memory copying
+- Dependent pointer-chasing
 
-- KV-cache size
-- Memory consumption
-- Memory bandwidth
-- Memory-access latency
-- Cache hit and miss rates
-- Cache eviction frequency
-- Migration overhead
+### Evaluation
 
-### Communication Performance
+- Working-set sizes from 16 KiB to 128 MiB
+- One, two and four-thread configurations
+- 80 experimental configurations
+- 400 measured runs
 
-- Effective transfer bandwidth
-- Serialization overhead
-- Queueing delay
-- Collective completion time
-- Link utilization
-- Modeled host-processing overhead
+The maximum observed median bandwidth scaling was 2.36x
+for a four-thread sequential read workload relative to
+its single-thread baseline at a 1 MiB working-set size.
 
-### Security Evaluation
+The experiments measure effective application-level memory
+performance on virtualized CPU runners, not physical
+memory bus bandwidth.
 
-- Authorized access success rate
-- Unauthorized access rejection rate
-- Cross-tenant access violations
-- Isolation enforcement overhead
+## E04 - Heterogeneous Memory Hierarchy
 
-## 11. Proposed Repository Structure
+Implemented a configurable four-tier memory simulator
+representing:
 
-```text
-fabricllm-ai/
-├── configs/
-├── models/
-├── workloads/
-├── profiling/
-├── inference/
-├── memory/
-├── interconnect/
-├── networking/
-├── accelerators/
-├── security/
-├── benchmarks/
-│   └── cpp/
-├── simulation/
-├── evaluation/
-├── scripts/
-├── tests/
-├── results/
-├── research/
-│   └── figures/
-├── .github/
-│   └── workflows/
-├── requirements.txt
-├── Dockerfile
-├── README.md
-└── LICENSE
-```
+- SRAM
+- High-bandwidth memory
+- Host DRAM
+- CXL-attached memory
 
-The repository structure is a development plan.
-Directories will be added as their implementations
-become available.
+The simulator evaluates FIFO, LRU and LFU placement and
+eviction policies under varying memory pressure and
+synthetic access distributions.
 
-## 12. Reproducibility Standards
+### Evaluation
 
-Experiments will record, where applicable:
+- 360 simulations
+- 720,000 synthetic access requests
+- Uniform, Zipf and bursty workloads
+- Five random seeds
+- FP32 and FP16 storage
 
-- Git commit identifier
-- Model name and revision
-- Software dependency versions
-- Operating system and CPU information
-- Available memory
-- Experiment configuration
-- Random seed
-- Warm-up and repetition counts
-- Raw measurements
+Reduced-precision storage achieved up to 70.37% lower
+modeled total service cost across matched configurations.
+
+The memory hierarchy parameters are analytical assumptions
+rather than measurements from physical heterogeneous
+memory hardware.
+
+## E05 - Interconnect and Fabric Performance
+
+Implemented configurable PCIe bandwidth models,
+CXL Type 3 memory access models and a discrete-event
+shared-fabric scheduler.
+
+### Analytical Evaluation
+
+- PCIe Gen 3, Gen 4 and Gen 5
+- x4, x8 and x16 lane configurations
+- Configurable payload efficiency
+- Endpoint bandwidth constraints
+- CXL memory access latency and bandwidth sensitivity
+
+### Scheduling Evaluation
+
+- FIFO
+- Shortest Job First
+- Round Robin
+- One, four, eight and sixteen workers
+- Multiple offered-load conditions
+- Five random seeds
+- Matched FP32 and FP16 workload traces
+
+### Results
+
+- 324 PCIe analytical configurations
+- 90 CXL analytical configurations
+- 360 scheduling simulations
+- 72,000 simulated transfer requests
+
+At 120% nominal FP32 offered load with 16 workers,
+the FIFO configuration achieved:
+
+| Metric | FP32 | FP16 |
+|---|---:|---:|
+| Median mean response latency | 5.5661 ms | 0.2830 ms |
+| Median mean queueing delay | 5.3346 ms | 0.1791 ms |
+
+This represents a 94.92% reduction in modeled mean
+response latency and a 96.64% reduction in modeled
+mean queueing delay for this configuration.
+
+The results illustrate how reduced payload sizes can
+alleviate queueing pressure in a modeled shared fabric.
+
+Scheduling experiments also investigate:
+
+- P50, P95 and P99 latency
+- Effective payload throughput
+- Fabric utilization
+- Normalized slowdown
+- Jain's worker fairness index
+- Queue depth
+
+## Reproducibility
+
+The project uses automated GitHub Actions workflows,
+configuration-controlled experiments, recorded environment
+metadata and regression testing.
+
+Full experiment reports contain:
+
+- Experiment configurations
+- Runtime environment information
+- Raw experimental records
 - Statistical summaries
-- Known limitations
+- Git commit identifiers
+- Regression test reports
 
-Measured results and simulated results will be reported
-separately.
+The five full experiment test reports contain 324
+successful pytest test executions with zero reported
+failures, errors or skipped tests.
 
-Performance comparisons will use explicitly defined
-baselines and consistent experimental conditions.
+This total represents cumulative test executions across
+the experiment workflows, not necessarily unique tests.
 
-## 13. Experimental Results
+### Available Workflows
 
-No experimental results are available yet.
+| Workflow | Purpose |
+|---|---|
+| research-inference-profiling.yml | Transformer inference profiling |
+| research-cache-migration.yml | KV-cache migration evaluation |
+| research-native-memory.yml | Native C++ memory benchmarking |
+| research-memory-hierarchy.yml | Heterogeneous memory simulation |
+| research-interconnect.yml | PCIe, CXL and fabric scheduling |
 
-This section will be updated after implementation,
-benchmark execution, and result verification.
+The workflows support pilot and full experiment modes.
 
-## 14. Research Limitations
+See the repository Actions tab for experiment execution
+and available workflow artifacts.
 
-The initial implementation targets commodity CPU-based
-computing environments.
+## Technology Stack
 
-PCIe, CXL, RDMA-class transport, and IPU/DPU behavior
-will initially be represented through parameterized
-simulation rather than physical hardware measurements.
+| Area | Technologies |
+|---|---|
+| Programming | Python, C++17 |
+| Machine learning | PyTorch, Hugging Face Transformers |
+| Systems | Linux, multithreading |
+| Build automation | CMake |
+| Performance research | Runtime profiling, memory benchmarking |
+| Simulation | Discrete-event simulation |
+| Testing | pytest, CTest |
+| Automation | GitHub Actions |
+| Version control | Git |
 
-Software-level isolation does not establish hardware-backed
-confidentiality or production security guarantees.
+## Research Limitations
 
-Results from small-scale models and workloads may not
-generalize to production-scale distributed AI systems.
+- The inference benchmarks use a CPU-based 494M-parameter
+  transformer rather than a production GPU cluster.
+- Workloads are synthetic and do not represent production
+  serving traffic.
+- Local KV-cache migration does not measure physical
+  network transport.
+- PCIe and CXL results are analytical estimates.
+- Heterogeneous memory and fabric scheduling results
+  are simulations.
+- Fabric worker count represents request ownership and
+  does not independently increase aggregate offered load.
+- Simulated FP16 transfers exclude conversion overhead
+  and potential model-quality degradation.
+- Reported improvements are descriptive and
+  configuration-specific.
+- No physical CXL, RDMA, IPU or DPU hardware validation
+  has been performed.
 
-The project does not claim hardware validation,
-production deployment, or peer-reviewed publication.
+## Research Roadmap
 
-## 15. Related Research Projects
+### Implemented
 
-FabricLLM AI builds on concepts explored in:
+- [x] Transformer inference engine
+- [x] Runtime performance profiling
+- [x] KV-cache migration
+- [x] Native C++ memory benchmarks
+- [x] Heterogeneous memory simulation
+- [x] PCIe and CXL analytical models
+- [x] Discrete-event fabric scheduling
+- [x] Automated experimental workflows
 
-- [EdgeAgent AI](https://github.com/lgcchandu/edgeagent-ai)
-- [Linux Memory Performance Research](https://github.com/lgcchandu/linux-memory-performance-research)
+### Planned
 
-These projects provide complementary foundations in
-LLM evaluation, resource-efficient inference, agentic AI,
-memory characterization, and systems performance.
+- [ ] Disaggregated prefill and decode architecture
+- [ ] Distributed inference communication
+- [ ] RDMA and RoCE communication modeling
+- [ ] IPU/DPU offload simulation
+- [ ] Adaptive fabric scheduling
+- [ ] Multi-tenant KV-cache isolation
+- [ ] Agentic AI infrastructure security
+- [ ] Integrated inference evaluation
+- [ ] Independent technical research report
 
-## 16. Research Deliverables
+## Research Interests
 
-- Open-source research implementation
-- Native C++ memory benchmarks
-- Reproducible inference experiments
-- Architectural and network simulators
-- Defensive security evaluation
-- Automated software tests
-- Raw experimental measurements
-- Statistical analysis and research visualizations
-- Independent technical research report
-- Reproducibility documentation
-- Versioned GitHub research release
+- AI systems and inference infrastructure
+- Computer architecture
+- Memory systems and heterogeneous computing
+- Distributed systems
+- High-performance data movement
+- Resource-efficient machine learning
+- Secure AI infrastructure
 
-## 17. Author
+## Author
 
 **Lohit Chandu Golli**
 
-Ph.D. Student — Technology and Artificial Intelligence
-
-Research Interests:
-
-- AI Systems
-- Distributed LLM Inference
-- Computer Architecture
-- Memory Systems
-- Hardware/Software Co-Design
-- Secure Agentic AI
+PhD Student - Technology and Artificial Intelligence  
+M.S. in Computer Science
 
 GitHub: https://github.com/lgcchandu
 
-## 18. License
+## License
 
-This project is licensed under the MIT License.
+MIT License.
 
-## 19. Disclaimer
+## Research Disclaimer
 
-FabricLLM AI is an independent research initiative.
+FabricLLM AI is an independent research project under
+active development. It is not affiliated with Intel,
+Keysight, or any other commercial hardware vendor.
 
-It is not affiliated with, sponsored by, or endorsed by
-any semiconductor manufacturer, cloud provider, or
-AI infrastructure company.
-
-All research findings will be reported with their
-experimental assumptions and limitations.
+The research has not undergone academic peer review.
+Measured, simulated and analytical results are explicitly
+distinguished throughout the project.
