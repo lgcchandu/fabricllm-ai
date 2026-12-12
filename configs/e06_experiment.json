@@ -1,0 +1,66 @@
+{
+  "experiment_id": "E06",
+  "schema_version": "1.0",
+  "measurement_type": "simulated",
+  "pilot": {
+    "worker_counts": [4],
+    "prefill_percentages": [25, 50, 75],
+    "precisions": ["float32", "float16"],
+    "offered_loads": [0.9],
+    "distributions": ["uniform", "mixed", "bursty"],
+    "seeds": [42],
+    "request_count": 40,
+    "burst_length": 10
+  },
+  "full": {
+    "worker_counts": [4, 8, 16],
+    "prefill_percentages": [25, 50, 75],
+    "precisions": ["float32", "float16"],
+    "offered_loads": [0.5, 0.9, 1.2],
+    "distributions": ["uniform", "mixed", "bursty"],
+    "seeds": [42, 43, 44, 45, 46],
+    "request_count": 200,
+    "burst_length": 25
+  },
+  "slo_profiles": [
+    {
+      "name": "strict",
+      "ttft_ms": 100,
+      "tpot_ms": 25
+    },
+    {
+      "name": "standard",
+      "ttft_ms": 500,
+      "tpot_ms": 50
+    },
+    {
+      "name": "relaxed",
+      "ttft_ms": 1000,
+      "tpot_ms": 100
+    },
+    {
+      "name": "modeled_strict",
+      "ttft_ms": 1000,
+      "tpot_ms": 125
+    },
+    {
+      "name": "modeled_standard",
+      "ttft_ms": 3000,
+      "tpot_ms": 150
+    },
+    {
+      "name": "modeled_relaxed",
+      "ttft_ms": 10000,
+      "tpot_ms": 250
+    }
+  ],
+  "limitations": [
+    "Illustrative compute timing model",
+    "Synthetic request traces",
+    "No physical GPU inference",
+    "No continuous batching",
+    "No token-level preemption",
+    "No KV-cache capacity constraints",
+    "SLO thresholds are experimental targets"
+  ]
+}
