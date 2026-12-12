@@ -2,14 +2,23 @@ name: Research - Disaggregated Inference
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: E06 experiment mode
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - full
 
 permissions:
   contents: read
 
 jobs:
-  disaggregated-validation:
+  e06-experiment:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 120
 
     defaults:
       run:
@@ -20,6 +29,7 @@ jobs:
       OMP_NUM_THREADS: "1"
       MKL_NUM_THREADS: "1"
       OPENBLAS_NUM_THREADS: "1"
+      MPLBACKEND: Agg
 
     steps:
       - name: Checkout repository
@@ -33,6 +43,7 @@ jobs:
       - name: Install CPU PyTorch
         run: |
           python -m pip install --upgrade pip
+
           python -m pip install torch==2.6.0 \
             --index-url https://download.pytorch.org/whl/cpu
 
@@ -51,11 +62,9 @@ jobs:
           python -m pip freeze \
             > results/environment/dependencies.txt
 
-          lscpu \
-            > results/environment/cpu.txt
+          lscpu > results/environment/cpu.txt
 
-          free -h \
-            > results/environment/memory.txt
+          free -h > results/environment/memory.txt
 
           git rev-parse HEAD \
             > results/environment/git_commit.txt
@@ -66,19 +75,7 @@ jobs:
           uname -a \
             > results/environment/platform.txt
 
-      - name: Verify Stage 11 source files
-        run: |
-          test -f disaggregated/request.py
-          test -f disaggregated/compute_model.py
-          test -f disaggregated/worker_pool.py
-          test -f disaggregated/prefill_worker.py
-          test -f disaggregated/decode_worker.py
-          test -f disaggregated/cache_transport.py
-          test -f disaggregated/colocated_engine.py
-          test -f disaggregated/disaggregated_engine.py
-          test -f tests/test_disaggregated_engine.py
-
-      - name: Run complete regression test suite
+      - name: Run complete regression suite
         run: |
           set -o pipefail
 
@@ -86,7 +83,7 @@ jobs:
             --junitxml=results/pytest-report.xml \
             | tee results/pytest-output.txt
 
-      - name: Validate test report
+      - name: Validate regression report
         run: |
           python - <<'PY'
           import json
@@ -105,29 +102,20 @@ jobs:
 
           report = {
               "experiment_id": "E06",
-              "stage": "11.7",
+              "stage": "11.8",
               "measurement_type": "software_validation",
-              "tests": sum(
-                  int(s.get("tests", 0))
-                  for s in suites
-              ),
-              "failures": sum(
-                  int(s.get("failures", 0))
-                  for s in suites
-              ),
-              "errors": sum(
-                  int(s.get("errors", 0))
-                  for s in suites
-              ),
-              "skipped": sum(
-                  int(s.get("skipped", 0))
-                  for s in suites
-              ),
-              "execution_time_seconds": sum(
-                  float(s.get("time", 0))
-                  for s in suites
-              ),
           }
+
+          for field in (
+              "tests",
+              "failures",
+              "errors",
+              "skipped",
+          ):
+              report[field] = sum(
+                  int(suite.get(field, 0))
+                  for suite in suites
+              )
 
           report["passed"] = (
               report["tests"]
@@ -137,7 +125,7 @@ jobs:
           )
 
           report["validation_passed"] = (
-              report["tests"] >= 453
+              report["tests"] >= 564
               and report["failures"] == 0
               and report["errors"] == 0
               and report["skipped"] == 0
@@ -152,15 +140,36 @@ jobs:
 
           if not report["validation_passed"]:
               raise SystemExit(
-                  "Stage 11.7 validation failed"
+                  "E06 regression validation failed"
               )
           PY
 
-      - name: Upload validation artifacts
+      - name: Execute E06 experiment
+        run: |
+          set -o pipefail
+
+          python -m experiments.run_e06 \
+            --config configs/e06_experiment.json \
+            --mode "${{ inputs.mode }}" \
+            --output-dir results/e06 \
+            | tee results/experiment-output.txt
+
+      - name: Analyze results and generate figures
+        run: |
+          python -m experiments.analyze_e06 \
+            --output-dir results/e06
+
+      - name: Verify experimental artifacts
+        run: |
+          python -m experiments.verify_e06 \
+            --output-dir results/e06
+
+      - name: Upload E06 research artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: fabricllm-disaggregated-validation
+          name: fabricllm-e06-${{ inputs.mode }}
           path: results/
           retention-days: 30
+          compression-level: 6
           if-no-files-found: warn
