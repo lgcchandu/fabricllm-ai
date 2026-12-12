@@ -95,9 +95,12 @@ def test_single_transfer_analytical_service():
         pytest.approx(expected_ns)
     )
 
+    # Timestamp subtraction can leave sub-nanosecond roundoff.
     assert result.queueing_ns == (
-        pytest.approx(0.0)
+        pytest.approx(0.0, abs=1e-3)
     )
+
+    assert result.transfer_start_ns == result.ready_ns
 
 
 def test_transfer_after_prefill():
