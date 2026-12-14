@@ -1,0 +1,204 @@
+{
+  "schema_version": "1.0",
+  "experiment_id": "E08",
+  "title": "RDMA and RoCEv2 Communication Modeling",
+  "measurement_types": [
+    "analytical",
+    "simulated"
+  ],
+  "network_defaults": {
+    "link_efficiency": 0.85,
+    "propagation_latency_us": 1.0,
+    "memory_bandwidth_gbps": 400.0,
+    "tcp_cpu_setup_us": 5.0,
+    "tcp_cpu_per_kib_us": 0.015,
+    "rdma_cpu_setup_us": 1.0,
+    "rdma_cpu_per_kib_us": 0.001,
+    "registration_fixed_us": 8.0,
+    "registration_per_page_us": 0.02,
+    "page_size_bytes": 4096
+  },
+  "model": {
+    "layers": 24,
+    "kv_heads": 2,
+    "head_dimension": 64
+  },
+  "pilot": {
+    "analytical": {
+      "protocols": [
+        "tcp",
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [100],
+      "payload_sizes_bytes": [
+        4096,
+        1048576
+      ],
+      "mtu_bytes": [1500, 9000],
+      "registration_modes": [
+        "cached",
+        "per_transfer"
+      ]
+    },
+    "cache_migration": {
+      "protocols": [
+        "tcp",
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [100],
+      "sequence_lengths": [128, 1024],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "mtu_bytes": [1500, 9000],
+      "registration_modes": ["cached"]
+    },
+    "contention": {
+      "candidate_protocols": [
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [100],
+      "mtu_bytes": [1500],
+      "worker_counts": [4],
+      "offered_loads": [0.9, 1.2],
+      "distributions": [
+        "uniform",
+        "bursty"
+      ],
+      "registration_modes": ["cached"],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "sequence_lengths": [
+        32,
+        128,
+        512
+      ],
+      "seeds": [42],
+      "request_count": 40,
+      "burst_length": 10
+    }
+  },
+  "full": {
+    "analytical": {
+      "protocols": [
+        "tcp",
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [
+        25,
+        50,
+        100,
+        200,
+        400
+      ],
+      "payload_sizes_bytes": [
+        4096,
+        65536,
+        1048576,
+        16777216,
+        67108864,
+        268435456
+      ],
+      "mtu_bytes": [1500, 9000],
+      "registration_modes": [
+        "cached",
+        "per_transfer"
+      ]
+    },
+    "cache_migration": {
+      "protocols": [
+        "tcp",
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [
+        25,
+        50,
+        100,
+        200,
+        400
+      ],
+      "sequence_lengths": [
+        32,
+        128,
+        512,
+        1024,
+        2048,
+        4096
+      ],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "mtu_bytes": [1500, 9000],
+      "registration_modes": [
+        "cached",
+        "per_transfer"
+      ]
+    },
+    "contention": {
+      "candidate_protocols": [
+        "rdma_read",
+        "rdma_write",
+        "rdma_send"
+      ],
+      "bandwidths_gbps": [
+        25,
+        100,
+        400
+      ],
+      "mtu_bytes": [1500, 9000],
+      "worker_counts": [
+        1,
+        4,
+        8,
+        16,
+        32
+      ],
+      "offered_loads": [
+        0.5,
+        0.9,
+        1.2
+      ],
+      "distributions": [
+        "uniform",
+        "bursty"
+      ],
+      "registration_modes": [
+        "cached",
+        "per_transfer"
+      ],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "sequence_lengths": [
+        32,
+        128,
+        512,
+        1024
+      ],
+      "seeds": [
+        42,
+        43,
+        44,
+        45,
+        46
+      ],
+      "request_count": 200,
+      "burst_length": 25
+    }
+  }
+}
