@@ -1,0 +1,396 @@
+name: Research - Infrastructure Offloading
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: E09 experiment mode
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  infrastructure-offload:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 300
+
+    env:
+      PYTHONHASHSEED: "0"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+
+          python -m pip install torch==2.6.0 \
+            --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install -r requirements.txt
+
+          python -m pip install pytest matplotlib
+
+          python -m pip check
+
+      - name: Prepare results directory
+        run: |
+          mkdir -p results
+
+      - name: Capture execution environment
+        run: |
+          {
+            echo "Experiment: E09"
+            echo "Mode: ${{ inputs.mode }}"
+            echo "Commit: $GITHUB_SHA"
+            echo "UTC timestamp:"
+            date -u
+            echo
+            echo "Python:"
+            python --version
+            echo
+            echo "Operating system:"
+            uname -a
+            echo
+            echo "CPU information:"
+            lscpu
+            echo
+            echo "Memory information:"
+            free -h
+            echo
+            echo "Disk information:"
+            df -h
+            echo
+            echo "Installed dependencies:"
+            python -m pip freeze
+          } > results/environment.txt
+
+      - name: Run complete regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+
+          python -m pytest tests/ -v \
+            --junitxml=results/pytest-report.xml \
+            2>&1 | tee results/pytest-output.txt
+
+      - name: Validate regression results
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(
+              "results/pytest-report.xml"
+          ).getroot()
+
+          suites = (
+              [root]
+              if root.tag == "testsuite"
+              else list(root.findall("testsuite"))
+          )
+
+          if not suites:
+              raise RuntimeError(
+                  "Missing regression test suites"
+              )
+
+          totals = {
+              name: sum(
+                  int(suite.attrib.get(name, 0))
+                  for suite in suites
+              )
+              for name in (
+                  "tests",
+                  "failures",
+                  "errors",
+                  "skipped",
+              )
+          }
+
+          totals["passed"] = (
+              totals["tests"]
+              - totals["failures"]
+              - totals["errors"]
+              - totals["skipped"]
+          )
+
+          totals["duration_seconds"] = sum(
+              float(suite.attrib.get("time", 0))
+              for suite in suites
+          )
+
+          totals["minimum_required_tests"] = 693
+
+          totals["validation_passed"] = (
+              totals["tests"] >= 693
+              and totals["failures"] == 0
+              and totals["errors"] == 0
+              and totals["skipped"] == 0
+          )
+
+          Path(
+              "results/validation.json"
+          ).write_text(
+              json.dumps(
+                  totals,
+                  indent=2,
+              ) + "\n"
+          )
+
+          print(
+              json.dumps(
+                  totals,
+                  indent=2,
+              )
+          )
+
+          if not totals["validation_passed"]:
+              raise RuntimeError(
+                  "Regression validation failed"
+              )
+          PY
+
+      - name: Execute E09 experiment
+        run: |
+          python -m experiments.run_e09 \
+            --config configs/e09_experiment.json \
+            --mode "${{ inputs.mode }}" \
+            --output-dir results/e09
+
+      - name: Analyze E09 experimental results
+        run: |
+          python -m experiments.analyze_e09 \
+            --output-dir results/e09
+
+      - name: Verify E09 experimental results
+        run: |
+          python -m experiments.verify_e09 \
+            --output-dir results/e09
+
+      - name: Prepare research reports
+        run: |
+          mkdir -p results/reports
+
+          cp results/e09/configuration.json \
+            results/reports/
+
+          cp results/e09/analytical.json \
+            results/reports/
+
+          cp results/e09/analytical_metrics.csv \
+            results/reports/
+
+          cp results/e09/contention_metrics.csv \
+            results/reports/
+
+          cp results/e09/statistical_report.json \
+            results/reports/
+
+          cp results/e09/verification.json \
+            results/reports/
+
+          cp results/e09/artifact_manifest.json \
+            results/reports/
+
+          cp -r results/e09/figures \
+            results/reports/
+
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          source = Path(
+              "results/e09/summary.json"
+          )
+
+          summary = json.loads(
+              source.read_text()
+          )
+
+          compact = {
+              "experiment_id": summary[
+                  "experiment_id"
+              ],
+              "mode": summary["mode"],
+              "counts": summary["counts"],
+              "unique_workload_traces": summary[
+                  "unique_workload_traces"
+              ],
+          }
+
+          Path(
+              "results/reports/summary.json"
+          ).write_text(
+              json.dumps(
+                  compact,
+                  indent=2,
+              ) + "\n"
+          )
+          PY
+
+      - name: Package complete experimental data
+        run: |
+          tar -cf results/e09-data.tar \
+            -C results e09
+
+          cd results
+
+          sha256sum e09-data.tar \
+            > e09-data.tar.sha256
+
+          ls -lh e09-data.tar
+
+      - name: Publish workflow summary
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          summary = json.loads(
+              Path(
+                  "results/reports/summary.json"
+              ).read_text()
+          )
+
+          validation = json.loads(
+              Path(
+                  "results/validation.json"
+              ).read_text()
+          )
+
+          verification = json.loads(
+              Path(
+                  "results/e09/verification.json"
+              ).read_text()
+          )
+
+          report = json.loads(
+              Path(
+                  "results/e09/statistical_report.json"
+              ).read_text()
+          )
+
+          lines = [
+              "# E09 Infrastructure Offloading",
+              "",
+              f"Mode: {summary['mode']}",
+              "",
+              "## Experimental coverage",
+              "",
+          ]
+
+          for key, value in summary[
+              "counts"
+          ].items():
+              lines.append(
+                  f"- {key}: {value:,}"
+              )
+
+          lines.extend([
+              "",
+              "## Validation",
+              "",
+              f"- Tests passed: {validation['passed']}",
+              f"- Failures: {validation['failures']}",
+              f"- Errors: {validation['errors']}",
+              f"- Skipped: {validation['skipped']}",
+              f"- Verification: {verification['passed']}",
+              "",
+              "## Policy-level descriptive results",
+              "",
+              "| Policy | Host service reduction | "
+              "Mean latency reduction | "
+              "Throughput improvement |",
+              "|---|---:|---:|---:|",
+          ])
+
+          for policy, group in report[
+              "groups"
+          ]["policy"].items():
+
+              metrics = group["metrics"]
+
+              cpu = metrics[
+                  "host_service_us"
+              ]["mean"]
+
+              latency = metrics[
+                  "mean_response_us"
+              ]["mean"]
+
+              throughput = metrics[
+                  "throughput_rps"
+              ]["mean"]
+
+              lines.append(
+                  f"| {policy} | {cpu:.2f}% | "
+                  f"{latency:.2f}% | "
+                  f"{throughput:.2f}% |"
+              )
+
+          lines.extend([
+              "",
+              "All results are analytical or simulated.",
+              "No physical IPU/DPU hardware was measured.",
+              "",
+          ])
+
+          with open(
+              os.environ["GITHUB_STEP_SUMMARY"],
+              "a",
+          ) as handle:
+              handle.write(
+                  "\n".join(lines)
+              )
+          PY
+
+      - name: Upload experimental reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-e09-${{ inputs.mode }}-reports
+          path: |
+            results/environment.txt
+            results/pytest-report.xml
+            results/pytest-output.txt
+            results/validation.json
+            results/reports/
+            results/e09/verification.json
+          if-no-files-found: warn
+          retention-days: 30
+          compression-level: 6
+
+      - name: Upload complete experimental data
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-e09-${{ inputs.mode }}-data
+          path: |
+            results/e09-data.tar
+            results/e09-data.tar.sha256
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
