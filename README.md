@@ -2,19 +2,13 @@
 
 ### LLM Inference, Memory Architecture and AI Systems Research
 
-FabricLLM AI is an independent research framework investigating
-the performance, memory efficiency and scalability of large
-language model inference systems.
+FabricLLM AI is an independent research framework investigating the performance, memory efficiency and scalability of large language model inference systems.
 
-The project combines measured CPU-based inference benchmarks,
-native C++ memory characterization, heterogeneous memory
-simulation, analytical interconnect models, discrete-event
-fabric scheduling and disaggregated inference simulation to
-study the cost of KV-cache data movement and resource
-contention in AI infrastructure.
+The project combines measured CPU-based inference benchmarks, native C++ memory characterization, heterogeneous memory simulation, analytical interconnect models, discrete-event fabric scheduling, disaggregated inference simulation and distributed communication modeling.
 
 **Researcher:** Lohit Chandu Golli  
 **Research status:** Active independent research  
+**Development progress:** Stage 13 of 26  
 **License:** MIT
 
 ---
@@ -22,17 +16,13 @@ contention in AI infrastructure.
 ## Research Documentation
 
 - [Experimental Research Results](research/EXPERIMENTAL_RESULTS.md)
-  — Methodology, quantitative findings, experimental coverage,
-  reproducibility and research limitations.
+- [E08 RDMA and RoCEv2 Communication](research/E08_RDMA_COMMUNICATION.md)
 
 ## Research Overview
 
-Modern LLM inference systems face increasing challenges related
-to memory capacity, memory bandwidth, KV-cache management,
-interconnect contention and efficient resource utilization.
+Modern LLM inference systems face increasing challenges related to memory capacity, memory bandwidth, KV-cache management, interconnect contention and efficient resource utilization.
 
-FabricLLM AI investigates these challenges through reproducible
-experiments spanning:
+FabricLLM AI investigates these challenges through reproducible experiments spanning:
 
 - Transformer inference and runtime profiling
 - Reduced-precision KV-cache migration
@@ -43,34 +33,25 @@ experiments spanning:
 - Resource contention and worker fairness
 - Disaggregated prefill and decode inference
 - SLO attainment and inference goodput
+- Distributed collective communication
+- RDMA and RoCEv2 communication modeling
 
-Future research will extend the framework toward
-distributed communication, hardware offload modeling
-and secure multi-tenant inference.
+Future research will extend the framework toward infrastructure processor offloading, adaptive scheduling and secure multi-tenant inference.
 
 ## Research Questions
 
-1. How does prompt length affect inference latency and
-   KV-cache memory consumption?
+1. How does prompt length affect inference latency and KV-cache memory consumption?
+2. How does reduced-precision KV-cache storage influence serialization overhead and migration latency?
+3. How do working-set size, access patterns and thread parallelism influence memory performance?
+4. How do heterogeneous memory placement and eviction policies affect modeled inference memory costs?
+5. How do interconnect bandwidth, payload size and scheduling policies influence transfer latency and fabric contention?
+6. What trade-offs exist between average latency, tail latency, throughput and worker fairness?
+7. How do static prefill/decode allocations affect first-token latency, generation latency, throughput and goodput?
+8. How do collective communication algorithms influence distributed inference scalability?
+9. How do memory registration, packetization and protocol assumptions affect modeled RDMA communication performance?
+10. How does reduced-precision KV-cache migration affect network contention?
 
-2. How does reduced-precision KV-cache storage influence
-   serialization overhead and migration latency?
-
-3. How do working-set size, access patterns and thread
-   parallelism influence memory performance?
-
-4. How do heterogeneous memory placement and eviction
-   policies affect modeled inference memory costs?
-
-5. How do interconnect bandwidth, payload size and scheduling
-   policies influence transfer latency and fabric contention?
-
-6. What trade-offs exist between average latency, tail latency,
-   throughput and worker fairness?
-
-7. How do static prefill/decode allocations affect first-token
-   latency, subsequent generation latency, throughput and
-   goodput?
+---
 
 ## Research Architecture
 
@@ -96,11 +77,22 @@ flowchart TD
     N --> P[Latency SLO and Goodput Comparison]
     O --> P
     P --> L
+    D --> Q[Distributed Collective Communication]
+    D --> R[RDMA and RoCEv2 Models]
+    R --> S[Network Contention Simulation]
+    Q --> L
+    S --> L
+    L --> T[Statistical Analysis]
+    T --> U[Experimental Verification]
+    U --> V[Research Artifacts]
 ```
+
+---
 
 ## Experimental Evidence
 
 The following totals include completed full experiments only.
+
 Pilot experiments and warmup runs are excluded.
 
 | Experiment | Research Area | Evidence Type | Runs |
@@ -113,29 +105,35 @@ Pilot experiments and warmup runs are excluded.
 | E05-B | Fabric scheduling | Simulated | 360 |
 | E05-C | CXL memory sensitivity | Analytical | 90 |
 | E06 | Disaggregated inference | Simulated | 1,080 |
-| **Total** | | | **2,749** |
+| E07 | Distributed communication | Analytical | 1,130 |
+| E08 | RDMA and RoCEv2 communication | Analytical / simulated | 14,040 |
+| **Total** | | | **17,919** |
 
 ### Evidence Classification
 
 | Category | Completed Runs |
 |---|---:|
 | Measured software benchmarks | 535 |
-| Discrete-event simulations | 1,800 |
-| Analytical model configurations | 414 |
-| **Total** | **2,749** |
+| Discrete-event simulations | 14,400 |
+| Analytical model configurations | 2,984 |
+| **Total** | **17,919** |
 
 The simulation experiments evaluated:
 
 - 720,000 synthetic memory access requests
 - 72,000 synthetic fabric transfer requests
 - 162,000 matched inference request pairs across 810 comparisons
+- 2,160,000 matched network request pairs across 10,800 comparisons
 
-E06 counts 270 colocated and 810 disaggregated engine executions.
-Matched pairs reuse baseline requests and are not independent
-observations.
+E06 includes 270 colocated and 810 disaggregated engine executions.
 
-These are modeled workload events, not physical hardware
-transactions.
+E08 includes 1,800 TCP baseline executions and 10,800 RDMA candidate executions.
+
+Matched pairs reuse baseline requests and are not independent observations.
+
+These counts represent experimental executions and modeled workload events, not physical hardware transactions.
+
+---
 
 ## Key Research Findings
 
@@ -150,19 +148,21 @@ transactions.
 | Mean TTFT improvement across E06 comparisons | 40.70% | Simulated |
 | Maximum mean TTFT improvement | 97.38% | Simulated |
 | FP16 cache handoff latency reduction | 49.80% | Simulated |
+| Maximum RDMA communication latency reduction | 81.53% | Analytical |
+| Maximum RDMA mean response latency reduction | 69.89% | Simulated |
+| Average RDMA mean response latency reduction | 18.91% | Simulated |
+| Average RDMA P95 latency reduction | 15.23% | Simulated |
+| Average RDMA CPU service reduction | 95.13% | Simulated |
 
-E06 also recorded mean TPOT and P95 end-to-end latency regressions
-in all 810 comparisons.
+Reported improvements are configuration-specific results, not universal performance guarantees.
 
-Reported improvements are configuration-specific results,
-not universal performance guarantees.
+Negative findings and research limitations are documented alongside positive results.
 
 ---
 
 ## E01 - LLM Inference Profiling
 
-Implemented an explicit transformer inference pipeline using
-Python, PyTorch and Hugging Face Transformers.
+Implemented an explicit transformer inference pipeline using Python, PyTorch and Hugging Face Transformers.
 
 ### Model
 
@@ -180,7 +180,7 @@ Python, PyTorch and Hugging Face Transformers.
 - 15 experimental configurations
 - 45 measured runs
 
-Metrics include:
+### Metrics
 
 - Prefill latency
 - Time to first token
@@ -193,12 +193,9 @@ Metrics include:
 
 ## E02 - KV-Cache Migration
 
-Implemented local in-memory KV-cache serialization,
-reduced-precision conversion, integrity verification,
-deserialization and cache restoration.
+Implemented local in-memory KV-cache serialization, reduced-precision conversion, integrity verification, deserialization and cache restoration.
 
-The evaluation compares FP32 and FP16 storage across
-multiple prompt lengths and batch sizes.
+The evaluation compares FP32 and FP16 storage across multiple prompt lengths and batch sizes.
 
 ### Results
 
@@ -208,19 +205,15 @@ multiple prompt lengths and batch sizes.
 - Up to 37.47% lower median local round-trip latency
 - Exact generated-output agreement in all 45 FP16 trials
 
-FP16 cache data was restored to FP32 before continuation
-decoding.
+FP16 cache data was restored to FP32 before continuation decoding.
 
-These results characterize local software serialization
-and restoration overhead, not physical network transfer
-performance or general model-quality preservation.
+These results characterize local software serialization and restoration overhead, not physical network transfer performance or general model-quality preservation.
 
 ---
 
 ## E03 - Native Memory Characterization
 
-Developed a C++17 memory benchmarking framework using
-CMake and multithreaded execution.
+Developed a C++17 memory benchmarking framework using CMake and multithreaded execution.
 
 ### Workloads
 
@@ -236,29 +229,22 @@ CMake and multithreaded execution.
 - 80 experimental configurations
 - 400 measured runs
 
-The maximum observed median bandwidth scaling was 2.36x
-for a four-thread sequential read workload relative to
-its single-thread baseline at a 1 MiB working-set size.
+The maximum observed median bandwidth scaling was 2.36x for a four-thread sequential read workload relative to its single-thread baseline at a 1 MiB working-set size.
 
-The experiments measure effective application-level memory
-performance on virtualized CPU runners, not physical
-memory bus bandwidth.
+The experiments measure effective application-level memory performance on virtualized CPU runners, not physical memory bus bandwidth.
 
 ---
 
 ## E04 - Heterogeneous Memory Hierarchy
 
-Implemented a configurable four-tier memory simulator
-representing:
+Implemented a configurable four-tier memory simulator representing:
 
 - SRAM
 - High-bandwidth memory
 - Host DRAM
 - CXL-attached memory
 
-The simulator evaluates FIFO, LRU and LFU placement and
-eviction policies under varying memory pressure and
-synthetic access distributions.
+The simulator evaluates FIFO, LRU and LFU placement and eviction policies under varying memory pressure and synthetic access distributions.
 
 ### Evaluation
 
@@ -268,20 +254,15 @@ synthetic access distributions.
 - Five random seeds
 - FP32 and FP16 storage
 
-Reduced-precision storage achieved up to 70.37% lower
-modeled total service cost across matched configurations.
+Reduced-precision storage achieved up to 70.37% lower modeled total service cost across matched configurations.
 
-The memory hierarchy parameters are analytical assumptions
-rather than measurements from physical heterogeneous
-memory hardware.
+The memory hierarchy parameters are analytical assumptions rather than measurements from physical heterogeneous memory hardware.
 
 ---
 
 ## E05 - Interconnect and Fabric Performance
 
-Implemented configurable PCIe bandwidth models,
-CXL Type 3 memory access models and a discrete-event
-shared-fabric scheduler.
+Implemented configurable PCIe bandwidth models, CXL Type 3 memory access models and a discrete-event shared-fabric scheduler.
 
 ### Analytical Evaluation
 
@@ -308,292 +289,372 @@ shared-fabric scheduler.
 - 360 scheduling simulations
 - 72,000 simulated transfer requests
 
-At 120% nominal FP32 offered load with 16 workers,
-the FIFO configuration achieved:
+At 120% nominal FP32 offered load with 16 workers, the selected FIFO configuration achieved:
 
-| Metric | FP32 | FP16 |
-|---|---:|---:|
-| Median mean response latency | 5.5661 ms | 0.2830 ms |
-| Median mean queueing delay | 5.3346 ms | 0.1791 ms |
+- 94.92% lower median mean response latency
+- 96.64% lower median mean queueing delay
 
-This represents a 94.92% reduction in modeled mean
-response latency and a 96.64% reduction in modeled
-mean queueing delay for this configuration.
+These results describe modeled fabric behavior under selected configurations.
 
-The results illustrate how reduced payload sizes can
-alleviate queueing pressure in a modeled shared fabric.
-
-Scheduling experiments also investigate:
-
-- P50, P95 and P99 latency
-- Effective payload throughput
-- Fabric utilization
-- Normalized slowdown
-- Jain's worker fairness index
-- Queue depth
+They do not represent physical PCIe or CXL hardware measurements.
 
 ---
 
-## E06 - Disaggregated Prefill and Decode Inference
+## E06 - Disaggregated LLM Inference
 
-Implemented matched colocated and disaggregated inference
-engines, with separate prefill and decode worker pools,
-precision-aware KV-cache transport, latency decomposition
-and SLO-aware performance evaluation.
+Implemented a matched comparison between colocated inference and disaggregated prefill/decode architectures.
 
-### Full Experimental Evaluation
+### Architecture
 
-- 810 matched architectural comparisons
-- 1,080 engine executions
-- 270 colocated baseline executions
-- 810 disaggregated candidate executions
-- 135 synthetic workload traces
-- 162,000 matched request pairs
-- 162 experimental configurations
-- Five random seeds: 42, 43, 44, 45 and 46
-- 4, 8 and 16 total compute workers
-- 25/75, 50/50 and 75/25 prefill/decode allocations
-- FP32 and FP16 cache representations
-- Offered loads of 0.5, 0.9 and 1.2
+```mermaid
+flowchart LR
+    A[Matched Workload] --> B[Colocated Engine]
+    A --> C[Prefill Workers]
+    C --> D[KV-Cache Transfer]
+    D --> E[Decode Workers]
+    B --> F[Evaluation]
+    E --> F
+    F --> G[Latency Throughput and Goodput]
+```
+
+### Experimental Coverage
+
+| Metric | Full Experiment |
+|---|---:|
+| Workload traces | 135 |
+| Colocated executions | 270 |
+| Disaggregated executions | 810 |
+| Matched comparisons | 810 |
+| Matched request pairs | 162,000 |
+| Total executions | 1,080 |
+| Passing regression tests | 564 |
+| Research figure files | 10 |
+
+### Experimental Factors
+
+- Worker counts: 4, 8 and 16
+- Prefill allocation: 25%, 50% and 75%
+- Precision: FP32 and FP16
+- Offered load: 0.5, 0.9 and 1.2
 - Uniform, mixed and bursty workloads
-- 200 requests per full trace
-
-Both architectures receive matched workloads, compute
-timing assumptions, model specifications, precision
-and total worker budgets.
-
-### Evaluation Metrics
-
-- Time to first token (TTFT)
-- Time per output token (TPOT)
-- Inter-token latency (ITL)
-- End-to-end latency
-- P50, P90, P95 and P99 latency
-- Request throughput
-- Output token throughput
-- Compute worker utilization
-- Prefill worker utilization
-- Decode worker utilization
-- Fabric utilization
-- KV-cache communication overhead
-- Service-level objective (SLO) attainment
-- SLO-compliant request goodput
-- SLO-compliant token throughput
-- Paired request-level performance comparisons
+- Seeds 42 through 46
+- 200 requests per workload trace
 
 ### Results
 
-| Metric | 25% Prefill | 50% Prefill | 75% Prefill |
+Positive percentages favor the disaggregated candidate.
+
+| Prefill Allocation | Mean TTFT Improvement | P95 TTFT Improvement | Throughput Improvement |
 |---|---:|---:|---:|
-| Mean TTFT improvement | 9.75% | 55.42% | 56.92% |
-| P95 TTFT improvement | 13.49% | 55.06% | 55.88% |
-| Mean TPOT improvement | -252.86% | -1291.60% | -5690.99% |
-| P95 E2E latency improvement | -25.78% | -201.19% | -1246.89% |
-| Request throughput improvement | -3.60% | -20.10% | -54.37% |
-| Modeled standard goodput improvement | -39.02% | -70.96% | -96.81% |
+| 25% | 9.75% | 13.49% | -3.60% |
+| 50% | 55.42% | 55.06% | -20.10% |
+| 75% | 56.92% | 55.88% | -54.37% |
 
-Each allocation summarizes 270 comparisons using arithmetic
-means of per-comparison percentage improvements.
+Across all 810 comparisons:
 
-Positive values favor disaggregated inference.
-Negative values indicate performance regressions.
+- Mean TTFT improvement: 40.70%
+- Maximum mean TTFT improvement: 97.38%
+- Mean TTFT improved in 668 comparisons
+- Mean TTFT regressed in 114 comparisons
+- Mean TTFT tied in 28 comparisons
+- FP16 reduced mean modeled cache handoff latency by 49.80%
 
-### Principal Findings
+### Negative Findings
 
-- Mean TTFT improved in 668 of 810 comparisons (82.47%).
-- Average mean TTFT improvement was 40.70%.
-- Maximum observed mean TTFT improvement was 97.38%.
-- Mean TPOT regressed in all 810 comparisons.
-- P95 end-to-end latency regressed in all 810 comparisons.
-- Request throughput improved in two comparisons and
-  regressed in 808 comparisons.
-- Modeled standard goodput regressed in all 810 comparisons.
+All 810 comparisons recorded regressions in mean TPOT, P95 end-to-end latency and modeled standard goodput.
 
-The configuration with the largest TTFT improvement was
-not the best overall architecture. Its throughput and
-subsequent generation latency also regressed.
+Throughput improved in only two comparisons.
 
-### Offered-Load Sensitivity
+The results demonstrate that improving first-token latency does not necessarily improve overall serving performance.
 
-| Offered Load | Mean TTFT Improvement | Throughput Improvement |
+Static worker allocation can create decode-stage bottlenecks.
+
+The model excludes continuous batching, token-level preemption and KV-cache capacity constraints.
+
+Timing coefficients and SLO targets are illustrative rather than production-calibrated.
+
+---
+
+## E07 - Distributed Inference Communication
+
+Implemented analytical collective communication and distributed inference scaling models.
+
+### Supported Communication Operations
+
+- Point-to-point communication
+- Ring all-reduce
+- Tree all-reduce
+- Ring all-gather
+- Ring reduce-scatter
+
+### Experimental Coverage
+
+| Metric | Pilot | Full |
 |---|---:|---:|
-| 0.5 | 10.49% | -12.03% |
-| 0.9 | 44.44% | -30.20% |
-| 1.2 | 67.16% | -35.83% |
+| Collective configurations | 36 | 630 |
+| Inference configurations | 32 | 500 |
+| Total configurations | 68 | 1,130 |
+| Passing regression tests | 614 | 614 |
+| Research figure files | 8 | 8 |
 
-Higher modeled offered loads produced greater average
-TTFT improvements alongside larger throughput penalties.
+### Experimental Factors
 
-These findings illustrate why first-token latency alone
-is insufficient for evaluating inference architectures.
+- Workers: 2, 4, 8, 16 and 32
+- Network bandwidth: 25, 50, 100, 200 and 400 Gbps
+- Payload sizes: 4 KiB to 256 MiB
+- FP32 and FP16 communication
+- Compute/communication overlap from 0 to 100%
 
-### Communication Precision
+### Findings
 
-Mean total modeled handoff latency per 200-request trace:
+The experiment evaluated communication startup costs, serialization overhead, collective algorithm selection and exposed communication latency.
 
-| Precision | Mean Handoff Latency |
+Across 150 matched ring/tree all-reduce configurations, the recorded results favor ring in 120 configurations and tree in 30 configurations.
+
+Tree algorithms can benefit small-message communication through fewer startup stages.
+
+Ring algorithms can benefit larger transfers through lower modeled critical-path data movement.
+
+The inference model assumes ideal compute partitioning and prescribed communication overlap.
+
+The experiment does not establish physical distributed GPU scaling or measured collective performance.
+
+### Reproducibility
+
+Recorded source revision:
+
+`6f6e8e31d7cda97446c184478bf2d28fcfcbbd4a`
+
+Both experimental verification reports passed.
+
+The full workflow recorded 614 passing regression tests with zero failures, errors or skips.
+
+---
+
+## E08 - RDMA and RoCEv2 Communication Modeling
+
+Implemented analytical and simulated communication models comparing conventional copied TCP against simplified RDMA Read, RDMA Write and RDMA Send.
+
+### Research Components
+
+- Protocol-specific communication costs
+- Ethernet and RoCEv2 packetization
+- Standard and jumbo MTU configurations
+- Cached and per-transfer memory registration
+- Intermediate host-copy modeling
+- Endpoint CPU service modeling
+- Precision-aware KV-cache migration
+- Readiness-ordered FIFO network scheduling
+- Matched contention simulations
+- Descriptive statistical analysis
+- Independent software verification
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[KV-Cache Payload] --> B[TCP]
+    A --> C[RDMA Read]
+    A --> D[RDMA Write]
+    A --> E[RDMA Send]
+    B --> F[Packetization]
+    C --> F
+    D --> F
+    E --> F
+    F --> G[Analytical Transfer Costs]
+    G --> H[Network Contention Simulator]
+    H --> I[Matched Baseline Comparison]
+    I --> J[Statistical Analysis]
+    J --> K[Artifact Verification]
+```
+
+### Experimental Coverage
+
+| Metric | Pilot | Full |
+|---|---:|---:|
+| Protocol analytical configurations | 32 | 480 |
+| Cache analytical configurations | 32 | 960 |
+| Workload traces | 8 | 1,800 |
+| TCP baseline executions | 8 | 1,800 |
+| RDMA candidate executions | 24 | 10,800 |
+| Matched comparisons | 24 | 10,800 |
+| Matched request pairs | 960 | 2,160,000 |
+| Total executions | 96 | 14,040 |
+| Passing regression tests | 692 | 692 |
+| Failures | 0 | 0 |
+| Errors | 0 | 0 |
+| Skipped tests | 0 | 0 |
+| Research figure files | 12 | 12 |
+
+### Experimental Results
+
+Positive percentages favor the RDMA candidate.
+
+| Metric | Pilot Mean | Full Mean |
+|---|---:|---:|
+| Analytical latency reduction | 20.33% | 29.60% |
+| Mean response latency reduction | 17.16% | 18.91% |
+| P50 latency reduction | 13.89% | 21.93% |
+| P95 latency reduction | 13.65% | 15.23% |
+| P99 latency reduction | 14.80% | 14.58% |
+| CPU service reduction | 94.85% | 95.13% |
+| Intermediate host-copy reduction | 100% | 100% |
+| Payload throughput improvement | 0.79% | 0.64% |
+| Completion time reduction | 0.78% | 0.63% |
+| Mean queueing reduction | -2.78% | -3.83% |
+
+These are arithmetic means of configuration-level percentages.
+
+Pilot and full matrices differ in scope and are not directly matched.
+
+### Protocol Comparison
+
+| Protocol | Registration | Mean Latency Reduction | P95 Reduction | CPU Service Reduction |
+|---|---|---:|---:|---:|
+| RDMA Read | Cached | 21.20% | 16.75% | 96.34% |
+| RDMA Read | Per transfer | 17.26% | 14.28% | 96.34% |
+| RDMA Write | Cached | 20.23% | 15.76% | 96.34% |
+| RDMA Write | Per transfer | 16.29% | 13.29% | 96.34% |
+| RDMA Send | Cached | 21.22% | 16.90% | 92.69% |
+| RDMA Send | Per transfer | 17.28% | 14.38% | 92.69% |
+
+Cached registration improved pooled mean latency reduction by approximately 3.94 percentage points across all three protocols.
+
+### Maximum Analytical Improvement
+
+- Record: A00339
+- Protocol: RDMA Write
+- Bandwidth: 400 Gbps
+- MTU: 9000 bytes
+- Payload: 4096 bytes
+- Registration: Cached
+- Analytical latency reduction: 81.53%
+
+### Maximum Simulated Improvement
+
+- Record: C09057
+- Protocol: RDMA Write
+- Bandwidth: 400 Gbps
+- MTU: 9000 bytes
+- Registration: Cached
+- Precision: FP16
+- Reference offered load: 0.5
+- Distribution: Uniform
+- Worker label: 1
+- Seed: 46
+- Requests: 200
+
+| Metric | Result |
 |---|---:|
-| FP32 | 17.810 ms |
-| FP16 | 8.940 ms |
+| TCP mean response latency | 530.43 microseconds |
+| RDMA mean response latency | 159.69 microseconds |
+| Mean response latency reduction | 69.89% |
+| P95 latency reduction | 65.19% |
+| CPU service reduction | 96.25% |
+| Throughput improvement | 0.93% |
 
-FP16 reduced modeled communication latency by
-approximately 49.80%.
+### Negative Findings
 
-The pilot experiment recorded a comparable 49.82%
-reduction.
+- Mean response latency regressed in 1,055 comparisons.
+- P95 response latency regressed in 1,630 comparisons.
+- Mean queueing latency regressed in 7,930 comparisons.
+- Worst analytical latency regression: 68.21%.
+- Worst simulated mean response latency regression: 7.38%.
+- Average throughput improvement was only 0.64%.
 
-Communication savings did not eliminate the observed
-decode latency regressions.
+Reducing host preparation costs may cause requests to become network-ready earlier, potentially increasing shared-link queueing while reducing overall response latency.
 
-### Research Interpretation
+This is a plausible model-based explanation rather than an independently established causal finding.
 
-These results illustrate a trade-off between first-token
-responsiveness and subsequent generation performance
-under static resource allocation.
+### Validation
 
-The observations are consistent with decode resource
-contention, but do not independently establish a causal
-bottleneck mechanism or general production-system behavior.
+Recorded source revision:
 
-The findings motivate further investigation into adaptive
-resource allocation, workload-aware scheduling, communication
-efficiency and inference orchestration.
+`a5d40adf1f79def2a626dec9a939b503322e387a`
 
-### Experimental Validation
+Execution environment:
 
-| Validation Metric | Result |
-|---|---:|
-| Automated regression tests passed | 564 |
-| Test failures | 0 |
-| Test errors | 0 |
-| Skipped tests | 0 |
-| Verified architectural comparisons | 810 |
-| Verified matched request pairs | 162,000 |
-| Verified SHA-256 fingerprints | 960 |
-| Statistical configuration groups | 162 |
-| Research figure files | 10 |
+- Date: December 14, 2026
+- Python: 3.11.18
+- Processor: AMD EPYC 7763
+- Full regression duration: 5.959 seconds
+- Full internal artifact manifest: 14,422 files
 
-Full experiment source commit:
+Both pilot and full verification reports passed.
 
-`920f385a613576c8c92c9a8abfd7d773a59bdc78`
+The prior artifact audit matched compressed archive SHA-256 fingerprints, 20 accessible manifest entries per archive and selected pooled CSV statistics.
 
-Execution date: December 12, 2026.
+The audit did not independently rehash every internal file or rerun every simulation.
 
-### Reproduction
+### Scientific Limitations
 
-Run the pilot experiment:
-
-```bash
-python -m experiments.run_e06 \
-  --mode pilot \
-  --output-dir results/e06-pilot
-```
-
-Generate statistical summaries and figures:
-
-```bash
-python -m experiments.analyze_e06 \
-  --output-dir results/e06-pilot
-```
-
-Verify experimental artifacts:
-
-```bash
-python -m experiments.verify_e06 \
-  --output-dir results/e06-pilot
-```
-
-Run the full experiment:
-
-```bash
-python -m experiments.run_e06 \
-  --mode full \
-  --output-dir results/e06-full
-```
-
-Analyze full experimental results:
-
-```bash
-python -m experiments.analyze_e06 \
-  --output-dir results/e06-full
-```
-
-Verify full experimental artifacts:
-
-```bash
-python -m experiments.verify_e06 \
-  --output-dir results/e06-full
-```
-
-The experiment runner requires a fresh or empty output
-directory.
-
-The GitHub Actions workflow supports both pilot and full
-execution modes and runs the complete regression suite
-before executing the experiment.
-
-### E06 Limitations
-
-All E06 performance results are simulated rather than
-physical GPU measurements.
-
-The model excludes:
-
-- Continuous batching
-- Token-level preemption
-- KV-cache capacity constraints
-- Physical accelerator execution
-- Production-calibrated compute timing
-- Dynamic prefill/decode worker allocation
-
-SLO thresholds are illustrative experimental targets.
-Multi-seed statistics are descriptive and do not establish
-statistical significance.
+- All E08 results are analytical or simulated.
+- Timing coefficients are illustrative and not hardware-calibrated.
+- The 100% intermediate host-copy reduction follows from model assumptions.
+- Worker labels do not independently change aggregate arrival rates.
+- Removing the redundant worker-count dimension leaves 2,160 contention configurations including seed repetitions.
+- TCP registration-mode controls are redundant.
+- Baselines are reused across candidate configurations.
+- Matched request pairs are not independent statistical observations.
+- No physical RDMA hardware, actual RDMA verbs, GPUDirect RDMA or complete RoCEv2 congestion control is implemented.
+- No statistical significance claims are established.
 
 ---
 
 ## Reproducibility
 
-The project uses automated GitHub Actions workflows,
-configuration-controlled experiments, recorded environment
-metadata and regression testing.
+FabricLLM AI uses automated GitHub Actions workflows, configuration-controlled experiments, recorded execution environments and regression testing.
 
-Full experiment reports contain:
+Experimental artifacts include:
 
-- Experiment configurations
+- Configuration snapshots
 - Runtime environment information
 - Raw experimental records
+- Workload fingerprints
 - Statistical summaries
+- Research figures
 - Git commit identifiers
 - Regression test reports
+- Verification reports
+- SHA-256 artifact manifests
 
-The five preceding full experiment test reports contain
-324 successful pytest test executions with zero reported
-failures, errors or skipped tests.
+### Regression Validation
 
-The E06 full workflow additionally recorded 564 passing
-pytest tests with zero failures, errors or skips.
+| Experiment | Passing Tests |
+|---|---:|
+| E06 | 564 |
+| E07 | 614 |
+| E08 | 692 |
 
-This brings cumulative successful pytest executions across
-the six full workflows to 888.
+The cumulative number of successful pytest executions across the eight recorded full workflows is 2,194.
 
-These totals are not counts of unique tests.
+This is not a count of unique tests.
+
+The latest regression suite contains 692 passing test cases.
 
 ### Available Workflows
 
 | Workflow | Purpose |
 |---|---|
 | research-inference-profiling.yml | Transformer inference profiling |
-| research-cache-migration.yml | KV-cache migration evaluation |
+| research-cache-migration.yml | KV-cache migration |
 | research-native-memory.yml | Native C++ memory benchmarking |
 | research-memory-hierarchy.yml | Heterogeneous memory simulation |
 | research-interconnect.yml | PCIe, CXL and fabric scheduling |
-| research-disaggregated.yml | Matched inference architecture evaluation |
+| research-disaggregated.yml | Disaggregated inference evaluation |
+| research-distributed.yml | Distributed communication |
+| research-rdma.yml | RDMA communication |
 
 The workflows support pilot and full experiment modes.
 
-See the repository Actions tab for experiment execution
-and available workflow artifacts.
+### Installation
+
+```bash
+git clone https://github.com/lgcchandu/fabricllm-ai.git
+cd fabricllm-ai
+
+python -m pip install -r requirements.txt
+```
 
 ### Running Automated Tests
 
@@ -607,6 +668,22 @@ Generate a machine-readable regression report:
 python -m pytest tests/ -v \
   --junitxml=pytest-report.xml
 ```
+
+### Reproducing E08
+
+```bash
+python -m experiments.run_e08 \
+  --mode pilot \
+  --output-dir results/e08-pilot
+
+python -m experiments.analyze_e08 \
+  --output-dir results/e08-pilot
+
+python -m experiments.verify_e08 \
+  --output-dir results/e08-pilot
+```
+
+For the full experiment, use `--mode full` and a separate empty output directory.
 
 ---
 
@@ -631,43 +708,17 @@ python -m pytest tests/ -v \
 
 ## Research Limitations
 
-- The inference benchmarks use a CPU-based 494M-parameter
-  transformer rather than a production GPU cluster.
-
-- Workloads are synthetic and do not represent production
-  serving traffic.
-
-- Local KV-cache migration does not measure physical
-  network transport.
-
-- PCIe and CXL results are analytical estimates.
-
-- Heterogeneous memory and fabric scheduling results
-  are simulations.
-
-- Fabric worker count represents request ownership and
-  does not independently increase aggregate offered load.
-
-- Simulated FP16 transfers exclude conversion overhead
-  and potential model-quality degradation.
-
-- Reported improvements are descriptive and
-  configuration-specific.
-
-- E06 uses illustrative timing coefficients and static
-  worker allocations.
-
-- E06 excludes continuous batching, token-level preemption
-  and KV-cache capacity constraints.
-
-- SLO targets are experimental; pooled results do not
-  establish statistical significance.
-
-- Reused workload traces and baseline executions must
-  not be interpreted as independent observations.
-
-- No physical CXL, RDMA, IPU or DPU hardware validation
-  has been performed.
+- CPU-based inference does not represent production GPU inference.
+- Synthetic workloads do not represent production serving traffic.
+- Local cache migration does not measure physical network transport.
+- PCIe, CXL and collective communication results are analytical estimates.
+- Heterogeneous memory, fabric scheduling and disaggregated inference results are simulations.
+- Simulated FP16 transfers exclude conversion overhead and potential model-quality degradation.
+- Static worker allocations exclude dynamic production scheduling mechanisms.
+- Timing coefficients and SLO targets are illustrative.
+- Reused workload traces and baseline executions are not independent observations.
+- Reported improvements are descriptive and configuration-specific.
+- No physical CXL, RDMA, IPU or DPU hardware validation has been performed.
 
 ---
 
@@ -684,12 +735,12 @@ python -m pytest tests/ -v \
 - [x] Discrete-event fabric scheduling
 - [x] Automated experimental workflows
 - [x] Disaggregated prefill and decode architecture
-- [x] Matched inference evaluation with latency, throughput and goodput
+- [x] Matched inference evaluation
+- [x] Distributed collective communication
+- [x] RDMA and RoCEv2 communication modeling
 
 ### Planned
 
-- [ ] Distributed inference communication
-- [ ] RDMA and RoCE communication modeling
 - [ ] IPU/DPU offload simulation
 - [ ] Adaptive fabric scheduling
 - [ ] Multi-tenant KV-cache isolation
@@ -730,15 +781,12 @@ MIT License.
 
 ## Research Disclaimer
 
-FabricLLM AI is an independent research project under
-active development. It is not affiliated with Intel,
-Keysight, or any other commercial hardware vendor.
+FabricLLM AI is an independent research project under active development.
+
+It is not affiliated with Intel, Keysight or any other commercial hardware vendor.
 
 The research has not undergone academic peer review.
 
-Measured, simulated and analytical results are explicitly
-distinguished throughout the project.
+Measured, simulated and analytical results are explicitly distinguished throughout the project.
 
-All reported findings should be interpreted within the
-experimental assumptions, configurations and limitations
-documented in this repository.
+All reported findings should be interpreted within the experimental assumptions, configurations and limitations documented in this repository.
