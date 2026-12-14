@@ -1,0 +1,96 @@
+{
+  "experiment_id": "E10",
+  "title": "Adaptive Fabric Scheduling",
+  "schema_version": "1.0.0",
+  "policies": [
+    "static_host",
+    "static_offload",
+    "round_robin",
+    "least_loaded",
+    "earliest_completion",
+    "adaptive"
+  ],
+  "baseline": "static_host",
+  "adaptive_reference": "earliest_completion",
+  "scheduler_weights": {
+    "latency": 0.55,
+    "backlog": 0.20,
+    "pressure": 0.15,
+    "deadline": 0.10
+  },
+  "ablation_variants": [
+    "latency_only",
+    "without_backlog",
+    "without_pressure",
+    "without_deadline"
+  ],
+  "resource_defaults": {
+    "dma_a_engines": 1,
+    "dma_b_engines": 1,
+    "ipu_a_engines": 2,
+    "ipu_b_engines": 2,
+    "dma_b_gbps": 100.0,
+    "ipu_a_processing_us_per_kib": 0.015,
+    "ipu_b_processing_us_per_kib": 0.025,
+    "degradation_factor": 0.25
+  },
+  "pilot": {
+    "host_cores": [4],
+    "dma_a_gbps": [200],
+    "network_gbps": [100],
+    "precisions": ["float32", "float16"],
+    "offered_loads": [0.9, 1.2],
+    "distributions": ["uniform", "bursty"],
+    "conditions": ["stable", "recovering"],
+    "seeds": [42],
+    "request_count": 40,
+    "burst_size": 10,
+    "ablation_filter": {
+      "host_cores": [4],
+      "dma_a_gbps": [200],
+      "network_gbps": [100],
+      "precisions": ["float32"],
+      "offered_loads": [1.2],
+      "distributions": ["bursty"],
+      "conditions": ["recovering"]
+    }
+  },
+  "full": {
+    "host_cores": [1, 2, 4, 8],
+    "dma_a_gbps": [50, 100, 200, 400],
+    "network_gbps": [25, 100, 400],
+    "precisions": ["float32", "float16"],
+    "offered_loads": [0.5, 0.9, 1.2, 1.5],
+    "distributions": [
+      "uniform",
+      "mixed",
+      "bursty",
+      "phase_changing"
+    ],
+    "conditions": [
+      "stable",
+      "degraded",
+      "recovering"
+    ],
+    "seeds": [42, 43, 44, 45, 46],
+    "request_count": 200,
+    "burst_size": 25,
+    "ablation_filter": {
+      "host_cores": [1, 4],
+      "dma_a_gbps": [50, 200],
+      "network_gbps": [100],
+      "precisions": ["float32", "float16"],
+      "offered_loads": [0.9, 1.5],
+      "distributions": [
+        "bursty",
+        "phase_changing"
+      ],
+      "conditions": ["stable", "recovering"]
+    }
+  },
+  "verification": {
+    "absolute_tolerance": 1e-7,
+    "relative_tolerance": 1e-9,
+    "minimum_regression_tests": 789
+  }
+}
