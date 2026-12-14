@@ -1,0 +1,179 @@
+name: Research - Distributed Communication
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: E07 experiment mode
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - full
+
+permissions:
+  contents: read
+
+jobs:
+  e07-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+
+          python -m pip install torch==2.6.0 \
+            --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Capture environment
+        run: |
+          mkdir -p results/environment
+
+          python --version \
+            > results/environment/python_version.txt
+
+          python -m pip freeze \
+            > results/environment/dependencies.txt
+
+          lscpu > results/environment/cpu.txt
+
+          free -h > results/environment/memory.txt
+
+          git rev-parse HEAD \
+            > results/environment/git_commit.txt
+
+          git status --short \
+            > results/environment/git_status.txt
+
+          uname -a \
+            > results/environment/platform.txt
+
+      - name: Run complete regression suite
+        run: |
+          set -o pipefail
+
+          python -m pytest tests/ -v \
+            --junitxml=results/pytest-report.xml \
+            | tee results/pytest-output.txt
+
+      - name: Validate regression report
+        run: |
+          python - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          root = ET.parse(
+              "results/pytest-report.xml"
+          ).getroot()
+
+          suites = (
+              [root]
+              if root.tag == "testsuite"
+              else root.findall("testsuite")
+          )
+
+          report = {
+              "experiment_id": "E07",
+              "stage": "12",
+              "measurement_type": "software_validation",
+          }
+
+          for field in (
+              "tests",
+              "failures",
+              "errors",
+              "skipped",
+          ):
+              report[field] = sum(
+                  int(suite.get(field, 0))
+                  for suite in suites
+              )
+
+          report["passed"] = (
+              report["tests"]
+              - report["failures"]
+              - report["errors"]
+              - report["skipped"]
+          )
+
+          report["execution_time_seconds"] = sum(
+              float(suite.get("time", 0))
+              for suite in suites
+          )
+
+          report["validation_passed"] = (
+              report["tests"] > 564
+              and report["failures"] == 0
+              and report["errors"] == 0
+              and report["skipped"] == 0
+          )
+
+          Path("results/validation.json").write_text(
+              json.dumps(report, indent=2),
+              encoding="utf-8",
+          )
+
+          print(json.dumps(report, indent=2))
+
+          if not report["validation_passed"]:
+              raise SystemExit(
+                  "Regression validation failed"
+              )
+          PY
+
+      - name: Execute E07 experiment
+        run: |
+          set -o pipefail
+
+          python -m experiments.run_e07 \
+            --mode "${{ inputs.mode }}" \
+            --output-dir results/e07 \
+            | tee results/experiment-output.txt
+
+      - name: Analyze E07 results
+        run: |
+          python -m experiments.analyze_e07 \
+            --output-dir results/e07
+
+      - name: Verify E07 artifacts
+        run: |
+          python -m experiments.verify_e07 \
+            --output-dir results/e07
+
+      - name: Upload research artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-e07-${{ inputs.mode }}
+          path: results/
+          retention-days: 30
+          compression-level: 6
+          if-no-files-found: warn
