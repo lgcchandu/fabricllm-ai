@@ -1,0 +1,347 @@
+name: Research - Adaptive Fabric Full Evaluation
+
+on:
+  workflow_dispatch:
+
+jobs:
+  adaptive-fabric-full:
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 180
+
+    env:
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      NUMEXPR_NUM_THREADS: "1"
+      PYTHONHASHSEED: "0"
+      MPLBACKEND: Agg
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+
+          python -m pip install torch==2.6.0 \
+            --index-url https://download.pytorch.org/whl/cpu
+
+          python -m pip install -r requirements.txt
+
+          python -m pip install pytest matplotlib
+
+          python -m pip check
+
+      - name: Capture execution environment
+        run: |
+          mkdir -p results
+
+          {
+            date -u
+            git rev-parse HEAD
+            git status --short
+            python --version
+            uname -a
+            lscpu
+            free -h
+            df -h
+            python -m pip freeze
+          } > results/environment.txt
+
+      - name: Run complete regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+
+          python -m pytest tests/ -v \
+            --junitxml=results/pytest-report.xml \
+            | tee results/pytest-output.txt
+
+      - name: Validate regression inventory
+        run: |
+          python - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(
+              "results/pytest-report.xml"
+          ).getroot()
+
+          suites = (
+              [root]
+              if root.tag == "testsuite"
+              else root.findall("testsuite")
+          )
+
+          result = {
+              field: sum(
+                  int(suite.get(field, 0))
+                  for suite in suites
+              )
+              for field in (
+                  "tests",
+                  "failures",
+                  "errors",
+                  "skipped",
+              )
+          }
+
+          assert result["tests"] >= 872
+          assert result["failures"] == 0
+          assert result["errors"] == 0
+          assert result["skipped"] == 0
+
+          with open(
+              "results/validation.json",
+              "w",
+          ) as stream:
+              json.dump(
+                  result,
+                  stream,
+                  indent=2,
+              )
+
+          print(result)
+          PY
+
+      - name: Validate reduced experiment configuration
+        run: |
+          python - <<'PY'
+          import json
+          from experiments.run_e10 import (
+              read_json,
+              expected_counts,
+          )
+
+          original = read_json(
+              "configs/e10_experiment.json"
+          )
+
+          revised = read_json(
+              "configs/e10_experiment_reduced.json"
+          )
+
+          assert original["pilot"] == revised["pilot"]
+
+          for key in (
+              "policies",
+              "baseline",
+              "adaptive_reference",
+              "scheduler_weights",
+              "ablation_variants",
+              "resource_defaults",
+          ):
+              assert original[key] == revised[key], key
+
+          counts = expected_counts(
+              revised,
+              "full",
+          )
+
+          expected = {
+              "primary_configurations": 1440,
+              "ablation_configurations": 320,
+              "primary_executions": 8640,
+              "ablation_executions": 1280,
+              "total_executions": 9920,
+              "request_instances": 992000,
+          }
+
+          assert counts == expected, counts
+
+          with open(
+              "results/design-validation.json",
+              "w",
+          ) as stream:
+              json.dump(
+                  counts,
+                  stream,
+                  indent=2,
+              )
+
+          print(json.dumps(counts, indent=2))
+          PY
+
+      - name: Execute revised full experiment
+        shell: bash
+        run: |
+          set -o pipefail
+
+          /usr/bin/time -v \
+            python -m experiments.run_e10 \
+            --config configs/e10_experiment_reduced.json \
+            --mode full \
+            --output-dir results/e10 \
+            2>&1 | tee results/execution-log.txt
+
+      - name: Analyze experimental results
+        shell: bash
+        run: |
+          set -o pipefail
+
+          /usr/bin/time -v \
+            python -m experiments.analyze_e10 \
+            --output-dir results/e10 \
+            2>&1 | tee results/analysis-log.txt
+
+      - name: Verify experimental results
+        shell: bash
+        run: |
+          set -o pipefail
+
+          /usr/bin/time -v \
+            python -m experiments.verify_e10 \
+            --output-dir results/e10 \
+            2>&1 | tee results/verification-log.txt
+
+      - name: Validate final experimental inventory
+        run: |
+          python - <<'PY'
+          import json
+
+          with open(
+              "results/e10/verification.json"
+          ) as stream:
+              result = json.load(stream)
+
+          assert result["passed"] is True
+          assert result["mode"] == "full"
+          assert result["verified_executions"] == 9920
+          assert result["verified_requests"] == 992000
+          assert result["verified_unique_traces"] == 240
+          assert result["verified_primary_cases"] == 1440
+          assert result["verified_figure_files"] == 18
+
+          print(json.dumps(result, indent=2))
+          PY
+
+      - name: Prepare research reports
+        run: |
+          mkdir -p results/reports
+
+          cp results/e10/configuration.json \
+            results/reports/
+
+          cp results/e10/fabric_metrics.csv \
+            results/reports/
+
+          cp results/e10/statistical_report.json \
+            results/reports/
+
+          cp results/e10/verification.json \
+            results/reports/
+
+          cp results/e10/artifact_manifest.json \
+            results/reports/
+
+          cp -r results/e10/figures \
+            results/reports/
+
+          python - <<'PY'
+          import json
+          import gzip
+
+          with gzip.open(
+              "results/e10/summary.json.gz",
+              "rt",
+          ) as stream:
+              summary = json.load(stream)
+
+          summary.pop(
+              "execution_index",
+              None,
+          )
+
+          with open(
+              "results/reports/summary.json",
+              "w",
+          ) as stream:
+              json.dump(
+                  summary,
+                  stream,
+                  indent=2,
+              )
+          PY
+
+      - name: Upload research reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-e10-full-reports
+          path: |
+            results/environment.txt
+            results/pytest-report.xml
+            results/pytest-output.txt
+            results/validation.json
+            results/design-validation.json
+            results/execution-log.txt
+            results/analysis-log.txt
+            results/verification-log.txt
+            results/reports/
+            results/e10/verification.json
+          compression-level: 6
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Package raw experimental data
+        run: |
+          tar -cf results/e10-data.tar \
+            -C results e10
+
+          cd results
+
+          sha256sum e10-data.tar \
+            > e10-data.tar.sha256
+
+          ls -lh e10-data.tar
+
+          df -h
+
+      - name: Upload raw experimental data
+        uses: actions/upload-artifact@v4
+        with:
+          name: fabricllm-e10-full-data
+          path: |
+            results/e10-data.tar
+            results/e10-data.tar.sha256
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Publish workflow summary
+        if: always()
+        run: |
+          echo "# E10 Revised Full Evaluation" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+          for file in \
+            results/validation.json \
+            results/design-validation.json \
+            results/e10/verification.json
+          do
+            if [ -f "$file" ]; then
+
+              echo "## $file" \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              echo '```json' \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              cat "$file" \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              echo '' \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              echo '```' \
+                >> "$GITHUB_STEP_SUMMARY"
+
+            fi
+          done
