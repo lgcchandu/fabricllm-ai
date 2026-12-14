@@ -1,0 +1,265 @@
+{
+  "experiment_id": "E09",
+  "experiment_name": "Infrastructure Processor Offloading",
+  "schema_version": "1.0.0",
+  "evidence_type": [
+    "analytical",
+    "simulated"
+  ],
+  "host": {
+    "cores": 4,
+    "setup_us": 5.0,
+    "processing_us_per_kib": 0.1,
+    "memory_bandwidth_gbps": 400.0,
+    "intermediate_copies": 2,
+    "submission_us": 3.0,
+    "completion_us": 2.0,
+    "descriptor_us": 0.25
+  },
+  "dma": {
+    "bandwidth_gbps": 200.0,
+    "efficiency": 0.85,
+    "engines": 1,
+    "setup_us": 2.0,
+    "descriptor_bytes": 1048576,
+    "descriptor_overhead_us": 0.1,
+    "traversals": 1
+  },
+  "ipu": {
+    "engines": 2,
+    "setup_us": 2.0,
+    "processing_us_per_kib": 0.015,
+    "batch_setup_us": 1.0
+  },
+  "network": {
+    "bandwidth_gbps": 100.0,
+    "efficiency": 0.85,
+    "propagation_us": 1.0
+  },
+  "kv_cache": {
+    "layers": 24,
+    "kv_heads": 2,
+    "head_dimension": 64,
+    "batch_size": 1,
+    "precision_bytes": {
+      "float32": 4,
+      "float16": 2
+    }
+  },
+  "policy": {
+    "baseline": "host_only",
+    "candidates": [
+      "full_offload",
+      "batched_offload",
+      "adaptive_offload"
+    ],
+    "adaptive_margin_us": 0.0,
+    "batch_timeout_us": 25.0
+  },
+  "workload": {
+    "arrival_model": "open_loop_exponential",
+    "reference_precision": "float32",
+    "reference_capacity": "minimum_host_and_network_capacity",
+    "burst_high_rate_multiplier": 2.0,
+    "burst_low_rate_multiplier": 0.6666666666666666,
+    "mixed_short_probability": 0.7,
+    "mixed_short_sequence_lengths": [
+      32,
+      128
+    ],
+    "mixed_long_sequence_lengths": [
+      512,
+      1024
+    ]
+  },
+  "pilot": {
+    "analytical": {
+      "payload_bytes": [
+        4096,
+        1048576,
+        16777216
+      ],
+      "dma_bandwidths_gbps": [
+        100,
+        200
+      ],
+      "batch_sizes": [
+        1,
+        8
+      ]
+    },
+    "contention": {
+      "resource_profiles": [
+        {
+          "name": "balanced",
+          "host_cores": 4,
+          "dma_engines": 1,
+          "ipu_engines": 2
+        }
+      ],
+      "dma_bandwidths_gbps": [
+        200
+      ],
+      "network_bandwidths_gbps": [
+        100
+      ],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "offered_loads": [
+        0.9,
+        1.2
+      ],
+      "distributions": [
+        "uniform",
+        "bursty"
+      ],
+      "sequence_lengths": [
+        32,
+        128,
+        512,
+        1024
+      ],
+      "seeds": [
+        42
+      ],
+      "request_count": 40,
+      "burst_length": 10,
+      "batch_size": 8
+    }
+  },
+  "full": {
+    "analytical": {
+      "payload_bytes": [
+        4096,
+        65536,
+        1048576,
+        16777216,
+        67108864,
+        268435456
+      ],
+      "dma_bandwidths_gbps": [
+        50,
+        100,
+        200,
+        400
+      ],
+      "batch_sizes": [
+        1,
+        4,
+        8,
+        16
+      ]
+    },
+    "contention": {
+      "resource_profiles": [
+        {
+          "name": "host_constrained",
+          "host_cores": 1,
+          "dma_engines": 1,
+          "ipu_engines": 2
+        },
+        {
+          "name": "host_two_cores",
+          "host_cores": 2,
+          "dma_engines": 1,
+          "ipu_engines": 2
+        },
+        {
+          "name": "balanced",
+          "host_cores": 4,
+          "dma_engines": 1,
+          "ipu_engines": 2
+        },
+        {
+          "name": "host_rich",
+          "host_cores": 8,
+          "dma_engines": 1,
+          "ipu_engines": 2
+        },
+        {
+          "name": "ipu_constrained",
+          "host_cores": 4,
+          "dma_engines": 1,
+          "ipu_engines": 1
+        },
+        {
+          "name": "ipu_rich",
+          "host_cores": 4,
+          "dma_engines": 1,
+          "ipu_engines": 4
+        },
+        {
+          "name": "dma_rich",
+          "host_cores": 4,
+          "dma_engines": 2,
+          "ipu_engines": 2
+        }
+      ],
+      "dma_bandwidths_gbps": [
+        50,
+        200,
+        400
+      ],
+      "network_bandwidths_gbps": [
+        25,
+        100,
+        400
+      ],
+      "precisions": [
+        "float32",
+        "float16"
+      ],
+      "offered_loads": [
+        0.5,
+        0.9,
+        1.2
+      ],
+      "distributions": [
+        "uniform",
+        "mixed",
+        "bursty"
+      ],
+      "sequence_lengths": [
+        32,
+        128,
+        512,
+        1024
+      ],
+      "seeds": [
+        42,
+        43,
+        44,
+        45,
+        46
+      ],
+      "request_count": 200,
+      "burst_length": 25,
+      "batch_size": 8
+    }
+  },
+  "verification": {
+    "absolute_tolerance": 1e-8,
+    "relative_tolerance": 1e-9,
+    "minimum_regression_tests": 693,
+    "require_zero_failures": true,
+    "require_zero_errors": true,
+    "require_zero_skips": true
+  },
+  "limitations": [
+    "All infrastructure processor coefficients are illustrative.",
+    "No physical IPU or DPU hardware is measured.",
+    "Host memory copies are modeled as blocking CPU service.",
+    "DMA bandwidth is modeled independently per engine.",
+    "Shared host memory bandwidth contention is excluded.",
+    "Network transfer uses a simplified payload serialization model.",
+    "Propagation latency does not occupy the serialized network resource.",
+    "Adaptive execution estimates exclude future arrivals.",
+    "Batch completion waits for every member of the batch.",
+    "Reduced precision conversion and model quality are excluded.",
+    "Resource profiles are selected sensitivity configurations.",
+    "Offered load is relative to the FP32 host baseline capacity.",
+    "Matched request pairs are not independent observations."
+  ]
+}
